@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#08130f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>WAR GARDENIA</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="cv"></canvas>
+
+  <!-- ================= HUD ================= -->
+  <div id="hud" class="hidden">
+    <div id="topbar">
+      <div class="score teamA"><span class="dot"></span><b id="scoreA">0</b></div>
+      <div id="clock">00:00</div>
+      <div class="score teamB"><b id="scoreB">0</b><span class="dot"></span></div>
+    </div>
+    <div id="feed"></div>
+    <div id="selfbar">
+      <div class="portrait" id="portrait">G</div>
+      <div class="bars">
+        <div class="lvl">Lv <b id="lvl">1</b> <span id="gold">0</span><i>◆</i></div>
+        <div class="hpwrap"><div class="hpfill" id="hpfill"></div><div class="hptext" id="hptext">900/900</div></div>
+        <div class="mwrap"><div class="mfill" id="mfill"></div></div>
+      </div>
+    </div>
+    <div id="joyzone"><div id="joybase"><div id="joyknob"></div></div></div>
+    <div id="skills">
+      <button class="sk" id="sk1"><span class="lbl">Q</span><span class="nm">Skill 1</span><i class="cdmask"></i></button>
+      <button class="sk" id="sk2"><span class="lbl">W</span><span class="nm">Skill 2</span><i class="cdmask"></i></button>
+      <button class="sk ult" id="sk3"><span class="lbl">R</span><span class="nm">Ultimate</span><i class="cdmask"></i></button>
+      <button class="sk atk" id="skAtk"><span class="lbl">⚔</span><span class="nm">Serang</span><i class="cdmask"></i></button>
+    </div>
+    <button id="btnPause">❚❚</button>
+    <div id="respawnMsg" class="hidden">RESPAWN <b id="respT">0</b></div>
+  </div>
+
+  <!-- ================= HOME ================= -->
+  <div id="home" class="screen">
+    <div class="glow"></div>
+    <h1>WAR <span>GARDENIA</span></h1>
+    <p class="tag">5 vs 5 · offline · hancurkan inti musuh</p>
+    <div id="rankCard">
+      <div class="rkIcon" id="rkIcon">🌱</div>
+      <div class="rkTxt"><b id="rkName">Warrior</b><span id="rkPts">0 poin</span></div>
+      <div class="rkStat"><b id="rkWins">0</b><span>MENANG</span></div>
+      <div class="rkStat"><b id="rkLose">0</b><span>KALAH</span></div>
+    </div>
+    <button id="btnClassic" class="big">MODE KLASIK</button>
+    <button id="btnRank" class="big rank">MODE RANK</button>
+    <p class="hint">Klasik: santai tanpa poin · Rank: naik tingkat Warrior sampai Mythic</p>
+    <a id="dlApk" href="unduh/">UNDUH APK ANDROID</a>
+  </div>
+
+  <!-- ================= ROOM ================= -->
+  <div id="room" class="screen hidden">
+    <div class="roomTop">
+      <div class="rcode">KODE ROOM <b id="roomCode">------</b></div>
+      <div class="rmode" id="roomMode">KLASIK</div>
+    </div>
+    <div class="teams">
+      <div class="teamCol" id="colA"><h3 class="tA">GARDENIA</h3><div class="slots" id="slotsA"></div></div>
+      <div class="vs">VS</div>
+      <div class="teamCol" id="colB"><h3 class="tB">THORN</h3><div class="slots" id="slotsB"></div></div>
+    </div>
+    <p class="pickLbl">PILIH KARAKTER</p>
+    <div id="heroCards"></div>
+    <div class="row">
+      <button id="btnTeam" class="ghost">GANTI TIM</button>
+      <button id="btnPlay" class="big">MULAI</button>
+    </div>
+    <button id="btnBack" class="ghost small">‹ KEMBALI</button>
+  </div>
+
+  <!-- ================= RESULT ================= -->
+  <div id="result" class="screen hidden">
+    <h2 id="resultTitle">VICTORY</h2>
+    <p id="resultSub"></p>
+    <div id="stats"></div>
+    <div id="rankDelta" class="hidden"></div>
+    <button id="btnAgain" class="big">MAIN LAGI</button>
+    <button id="btnHome" class="ghost small">KE MENU</button>
+  </div>
+
+  <!-- ================= PAUSE ================= -->
+  <div id="pause" class="screen hidden">
+    <h2>JEDA</h2>
+    <p id="pauseInfo" class="tag"></p>
+    <button id="btnResume" class="big">LANJUT</button>
+    <button id="btnQuit" class="ghost">KELUAR KE ROOM</button>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
