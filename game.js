@@ -15,6 +15,7 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const lerp=(a,b,t)=>a+(b-a)*t;
 const TAU=Math.PI*2;
+const SPRITE_SCALE=2.1;
 
 /* ---------------- HEROES ---------------- */
 const HEROES=[
@@ -806,14 +807,15 @@ function drawHeroBody(u){
   // shadow
   ctx.fillStyle='rgba(0,0,0,0.35)';
   ctx.beginPath(); ctx.ellipse(u.x,u.y+u.r*0.8,u.r*0.9,u.r*0.35,0,0,TAU); ctx.fill();
-  // team ring (di kaki)
-  ctx.strokeStyle=TEAM_COL[u.team][0]; ctx.lineWidth=2.5;
-  ctx.beginPath(); ctx.ellipse(u.x,u.y+u.r*0.8,u.r+7,(u.r+7)*0.42,0,0,TAU); ctx.stroke();
-  ctx.fillStyle=TEAM_COL[u.team][0]+'22';
-  ctx.beginPath(); ctx.ellipse(u.x,u.y+u.r*0.8,u.r+7,(u.r+7)*0.42,0,0,TAU); ctx.fill();
-  // body (sprite unik per hero)
+  // penanda tim: garis tipis di tanah (bukan lingkaran besar)
+  ctx.strokeStyle=TEAM_COL[u.team][0]; ctx.lineWidth=1.8; ctx.globalAlpha=0.75;
+  ctx.beginPath(); ctx.ellipse(u.x,u.y+u.r*0.75,u.r*0.95,u.r*0.38,0,0,TAU); ctx.stroke();
+  ctx.globalAlpha=1;
+  // body (sprite unik per hero, diperbesar)
   ctx.save();
-  ctx.translate(u.x,u.y+bob+u.r*0.55);
+  ctx.translate(u.x,u.y+u.r*0.7+bob);
+  const k=SPRITE_SCALE;
+  ctx.scale(k,k);
   const moving=u.isPlayer?(Math.hypot(input.joy.dx,input.joy.dy)>0.15):(u.mv>0);
   if(window.WG_SPRITES) window.WG_SPRITES.draw(ctx,u.heroId,{face:u.face,moving:moving,t:u.anim,atk:u.atkFlash||0});
   ctx.restore();
@@ -833,21 +835,21 @@ function drawHeroBody(u){
     ctx.strokeStyle='rgba(92,201,255,0.9)'; ctx.lineWidth=3;
     ctx.beginPath(); ctx.arc(u.x,u.y+bob,u.r+13,0,TAU); ctx.stroke();
   }
-  hpBar(u,52,u.r+22);
+  hpBar(u,58,u.r+62);
   // level badge
   ctx.fillStyle=TEAM_COL[u.team][2]; ctx.strokeStyle=TEAM_COL[u.team][0]; ctx.lineWidth=1.5;
-  ctx.beginPath(); ctx.arc(u.x-28,u.y-u.r-16,9,0,TAU); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(u.x-38,u.y-u.r-59,9,0,TAU); ctx.fill(); ctx.stroke();
   ctx.fillStyle='#eafff2'; ctx.font='bold 10px system-ui,sans-serif';
-  ctx.fillText(u.level,u.x-28,u.y-u.r-15);
+  ctx.fillText(u.level,u.x-38,u.y-u.r-58);
   if(u.isPlayer){
     ctx.fillStyle='#b6ffd4'; ctx.font='bold 9px system-ui,sans-serif';
-    ctx.fillText('KAMU',u.x,u.y-u.r-32);
+    ctx.fillText('KAMU',u.x,u.y-u.r-74);
     // facing arrow
     ctx.fillStyle='rgba(182,255,212,0.9)';
     ctx.beginPath();
-    ctx.moveTo(u.x+u.face*(u.r+16),u.y+bob);
-    ctx.lineTo(u.x+u.face*(u.r+7),u.y+bob-5);
-    ctx.lineTo(u.x+u.face*(u.r+7),u.y+bob+5);
+    ctx.moveTo(u.x+u.face*(u.r*1.25+10),u.y+u.r*0.75);
+    ctx.lineTo(u.x+u.face*(u.r*1.25),u.y+u.r*0.75-6);
+    ctx.lineTo(u.x+u.face*(u.r*1.25),u.y+u.r*0.75+6);
     ctx.closePath(); ctx.fill();
   }
 }
@@ -863,7 +865,16 @@ function drawMinionBody(m){
     ctx.moveTo(m.x,m.y-m.r); ctx.lineTo(m.x+m.r,m.y+m.r*0.7); ctx.lineTo(m.x-m.r,m.y+m.r*0.7);
     ctx.closePath(); ctx.fill();
   } else {
-    ctx.beginPath(); ctx.arc(m.x,m.y,m.r,0,TAU); ctx.fill();
+    // prajurit: badan teardrop + helm + mata
+    ctx.beginPath();
+    ctx.moveTo(m.x,m.y-m.r*1.35);
+    ctx.quadraticCurveTo(m.x+m.r*1.05,m.y-m.r*0.2,m.x+m.r*0.72,m.y+m.r*0.75);
+    ctx.lineTo(m.x-m.r*0.72,m.y+m.r*0.75);
+    ctx.quadraticCurveTo(m.x-m.r*1.05,m.y-m.r*0.2,m.x,m.y-m.r*1.35);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle='rgba(0,0,0,0.45)';
+    ctx.beginPath(); ctx.arc(m.x-m.r*0.28,m.y-m.r*0.25,m.r*0.16,0,TAU);
+    ctx.arc(m.x+m.r*0.28,m.y-m.r*0.25,m.r*0.16,0,TAU); ctx.fill();
   }
   ctx.strokeStyle='rgba(0,0,0,0.4)'; ctx.lineWidth=1; ctx.stroke();
   hpBar(m,m.r*2.6,m.r+11);
@@ -1299,6 +1310,7 @@ function boot(){
     coreA:Math.round((G.units.find(u=>u.kind==='core'&&u.team===0)||{hp:0}).hp),
     coreB:Math.round((G.units.find(u=>u.kind==='core'&&u.team===1)||{hp:0}).hp)}):null;
   window.__WAR_HEROES=()=>G?G.units.filter(u=>u.kind==='hero').map(u=>({n:u.heroName,t:u.team,x:Math.round(u.x),y:Math.round(u.y),hp:Math.round(u.hp),dead:u.dead,lane:u.lane})):null;
+  window.__WAR_GEO=()=>G?({px:G.player.x,py:G.player.y,camx:G.cam.x,camy:G.cam.y,z:G.zoom,t:G.tilt,W:W,H:H,r:G.player.r,hero:G.player.heroId}):null;
   window.__WAR_CAST=(i)=>{ const pl=G.player; pl.cd=[0,0,0]; pl.mana=pl.maxMana; return castSkill(pl,i); };
   window.__WAR_BACK=()=>{ G=null; $('hud').classList.add('hidden'); hideAllScreens(); $('home').classList.remove('hidden'); };
   window.__WAR_SIM=(sec)=>{ if(!G) return null; const n=Math.floor(sec*60);
