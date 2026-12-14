@@ -74,6 +74,32 @@ const HEROES=[
 const heroById=id=>HEROES.find(h=>h.id===id);
 
 
+
+/* ---------------- SUARA ANNOUNCER (mp3 offline) ---------------- */
+const ANN_FILES={firstblood:'audio/firstblood.mp3',kill:'audio/kill.mp3',double:'audio/double.mp3',
+  triple:'audio/triple.mp3',maniac:'audio/maniac.mp3',savage:'audio/savage.mp3'};
+const ANN={}; let ANN_BOOT=false, ANN_CUR=null, ANN_ON=true, ANN_LOCK=null;
+function annUnlock(){
+  if(ANN_BOOT) return;
+  ANN_BOOT=true;
+  for(const k in ANN_FILES){
+    try{ const a=new Audio(ANN_FILES[k]); a.preload='auto'; a.volume=0.8; ANN[k]=a; }catch(e){}
+  }
+}
+function announce(name){
+  if(!ANN_ON) return;
+  annUnlock();
+  const a=ANN[name];
+  if(!a){ sfx.kill(); return; }
+  try{
+    if(ANN_CUR&&ANN_CUR!==a&&!ANN_CUR.paused){ ANN_CUR.pause(); ANN_CUR.currentTime=0; }
+    ANN_CUR=a; a.currentTime=0;
+    const pr=a.play();
+    if(pr&&pr.catch) pr.catch(()=>{});
+  }catch(e){ sfx.kill(); }
+}
+function annToggle(on){ ANN_ON=!!on; if(!ANN_ON&&ANN_CUR){ try{ANN_CUR.pause();}catch(e){} } }
+
 /* ---------------- POTRET HERO ---------------- */
 const PORT={};
 function portrait(id,size){
@@ -111,7 +137,8 @@ const sfx={
   skill(){beep(rnd(520,700),0.14,'triangle',0.05)},
   death(){beep(120,0.35,'sawtooth',0.06)},
   win(){[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,0.25,'triangle',0.06),i*130))},
-  lose(){[440,370,294,220].forEach((f,i)=>setTimeout(()=>beep(f,0.3,'sawtooth',0.05),i*150))}
+  lose(){[440,370,294,220].forEach((f,i)=>setTimeout(()=>beep(f,0.3,'sawtooth',0.05),i*150))},
+  announce:announce
 };
 
 /* ---------------- STATE ---------------- */
@@ -164,6 +191,7 @@ function startGame(heroId,playerTeam,mode,room){
   for(let i=0;i<5;i++) G.units.push(mkHero(enemyLine[i],1-playerTeam,i%3,false));
 
   if(window.WG_FX) WG_FX.clear();
+  G.streak=0; G.firstBlood=false; G.lastKillT=null; G.banner=null;
   hideAllScreens();
   $('hud').classList.remove('hidden');
   $('portrait').textContent='';
@@ -260,7 +288,7 @@ function killUnit(u,source){
     endGame(u.team===0?1:0);
   } else if(u.kind==='hero'){
     u.deaths++; u.respawn=6+u.level*1.4;
-    if(killer){killer.kills++; G.score[killer.team]++;}
+    if(killer){killer.kills++; G.score[killer.team]++; registerKillStreak(killer,u);}
     else G.score[u.team===0?1:0]++;
     addGoldXp(killer,180,140);
     feed((killer?killer.heroName:'Menara')+' membunuh '+u.heroName, (killer?killer.team:0)===0?'a':'b');
@@ -801,6 +829,45 @@ function upright(u,fn){
   ctx.restore();
 }
 function drawHero(u){ upright(u,()=>drawHeroBody(u)); }
+
+const MULTI={kill:'KILL',firstblood:'FIRST BLOOD',double:'DOUBLE KILL',triple:'TRIPLE KILL',maniac:'MANIAC',savage:'SAVAGE'};
+function registerKillStreak(killer,victim){
+  if(!G) return;
+  if(victim&&victim.isPlayer){ G.streak=0; }
+  if(!killer||!killer.isPlayer) return;
+  const now=G.t;
+  if(G.lastKillT==null||now-G.lastKillT>6) G.streak=0;
+  G.streak=(G.streak||0)+1; G.lastKillT=now;
+  const n=G.streak;
+  let name;
+  if(n>=5) name='savage';
+  else if(n===4) name='maniac';
+  else if(n===3) name='triple';
+  else if(n===2) name='double';
+  else { name = G.firstBlood?'kill':'firstblood'; G.firstBlood=true; }
+  sfx.announce(name);
+  G.banner={txt:MULTI[name],t:0,dur:name==='kill'?1.1:1.7};
+}
+function drawBanner(){
+  if(!G||!G.banner) return;
+  const b=G.banner, p=b.t/b.dur;
+  const a=p>0.78?(1-(p-0.78)/0.22):1;
+  const sc=1+0.3*Math.max(0,(0.16-p))/0.16;
+  ctx.save();
+  ctx.globalAlpha=Math.max(0,Math.min(1,a));
+  ctx.translate(W/2,H*0.19);
+  ctx.scale(sc,sc);
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  const size=Math.round(Math.min(W*0.085,46));
+  ctx.font='900 '+size+'px system-ui,sans-serif';
+  const g=ctx.createLinearGradient(0,-size*0.7,0,size*0.5);
+  g.addColorStop(0,'#ffffff'); g.addColorStop(0.45,'#ffe9a0'); g.addColorStop(1,'#ff9f43');
+  ctx.lineWidth=9; ctx.strokeStyle='rgba(0,0,0,0.7)'; ctx.strokeText(b.txt,0,0);
+  ctx.shadowBlur=24; ctx.shadowColor='rgba(255,190,90,0.85)';
+  ctx.fillStyle=g; ctx.fillText(b.txt,0,0);
+  ctx.restore();
+}
+
 function drawHeroBody(u){
   const t=G.t;
   const bob=Math.sin(u.anim*3)*1.6;
@@ -1017,6 +1084,7 @@ function render(){
   ctx.restore();
 
   drawMinimap();
+  drawBanner();
 }
 
 function drawMinimap(){
@@ -1310,6 +1378,12 @@ function boot(){
     coreA:Math.round((G.units.find(u=>u.kind==='core'&&u.team===0)||{hp:0}).hp),
     coreB:Math.round((G.units.find(u=>u.kind==='core'&&u.team===1)||{hp:0}).hp)}):null;
   window.__WAR_HEROES=()=>G?G.units.filter(u=>u.kind==='hero').map(u=>({n:u.heroName,t:u.team,x:Math.round(u.x),y:Math.round(u.y),hp:Math.round(u.hp),dead:u.dead,lane:u.lane})):null;
+  document.addEventListener('pointerdown',annUnlock,{once:true});
+  document.addEventListener('touchstart',annUnlock,{once:true});
+  window.__WAR_FREEZE_BANNER=()=>{ if(G&&G.banner){ G.banner.dur=1e9; G.banner.t=3e8; } };
+  window.__WAR_LASTAUDIO=()=>{ const a=ANN_CUR; return a?({src:a.src.split('/').pop(),ready:a.readyState,paused:a.paused,time:a.currentTime,dur:a.duration}):null; };
+  window.__WAR_KILLTEST=()=>{ const pl=G.player; registerKillStreak(pl,{isPlayer:false}); return G.streak+':'+(G.banner?G.banner.txt:'-'); };
+  window.__WAR_ANN=announce; window.__WAR_ANN_ON=annToggle;
   window.__WAR_GEO=()=>G?({px:G.player.x,py:G.player.y,camx:G.cam.x,camy:G.cam.y,z:G.zoom,t:G.tilt,W:W,H:H,r:G.player.r,hero:G.player.heroId}):null;
   window.__WAR_CAST=(i)=>{ const pl=G.player; pl.cd=[0,0,0]; pl.mana=pl.maxMana; return castSkill(pl,i); };
   window.__WAR_BACK=()=>{ G=null; $('hud').classList.add('hidden'); hideAllScreens(); $('home').classList.remove('hidden'); };

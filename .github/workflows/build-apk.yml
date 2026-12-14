@@ -35,6 +35,8 @@ jobs:
         run: |
           mkdir -p android/app/src/main/assets
           cp index.html style.css sprites.js fx.js game.js lobby.js android/app/src/main/assets/
+          mkdir -p android/app/src/main/assets/audio
+          cp audio/*.mp3 android/app/src/main/assets/audio/
 
       - name: Build debug APK
         working-directory: android
