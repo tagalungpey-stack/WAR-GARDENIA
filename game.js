@@ -86,6 +86,18 @@ function annUnlock(){
     try{ const a=new Audio(ANN_FILES[k]); a.preload='auto'; a.volume=0.8; ANN[k]=a; }catch(e){}
   }
   try{ kvUnlock(); }catch(e){}
+  try{ welcomePlay(); }catch(e){}
+}
+/* ---------------- SUARA SELAMAT DATANG ---------------- */
+let WELCOME_DONE=false;
+function welcomePlay(){
+  if(WELCOME_DONE) return;
+  WELCOME_DONE=true;
+  try{
+    const a=new Audio('audio/welcome.mp3');
+    a.preload='auto'; a.volume=0.9;
+    const p=a.play(); if(p&&p.catch) p.catch(()=>{});
+  }catch(e){}
 }
 /* ---------------- SUARA NAMA SAAT MEMBUNUH ---------------- */
 const KV={}; let KV_BOOT=false, KV_A=null, KV_T=null; const KV_LOG=[];
