@@ -72,6 +72,24 @@ const HEROES=[
 
 const heroById=id=>HEROES.find(h=>h.id===id);
 
+
+/* ---------------- POTRET HERO ---------------- */
+const PORT={};
+function portrait(id,size){
+  const key=id+'_'+size;
+  if(PORT[key]) return PORT[key];
+  const c=document.createElement('canvas'); c.width=c.height=size*2;
+  const g=c.getContext('2d');
+  const h=heroById(id);
+  const bg=g.createRadialGradient(size,size*0.8,4,size,size,size*1.3);
+  bg.addColorStop(0,h.col+'aa'); bg.addColorStop(1,'#0b2a1d');
+  g.fillStyle=bg; g.fillRect(0,0,size*2,size*2);
+  g.save(); g.translate(size,size*1.35); const k=size/22; g.scale(k,k);
+  if(window.WG_SPRITES) window.WG_SPRITES.draw(g,id,{face:1,t:0,moving:false,atk:0});
+  g.restore();
+  return PORT[key]=c.toDataURL('image/png');
+}
+
 /* ---------------- AUDIO (synth, offline) ---------------- */
 let AC=null;
 function beep(freq,dur,type,vol){
@@ -144,11 +162,11 @@ function startGame(heroId,playerTeam,mode,room){
   for(let i=0;i<4;i++) G.units.push(mkHero(others[i].id,playerTeam,(i+2)%3,false));
   for(let i=0;i<5;i++) G.units.push(mkHero(enemyLine[i],1-playerTeam,i%3,false));
 
+  if(window.WG_FX) WG_FX.clear();
   hideAllScreens();
   $('hud').classList.remove('hidden');
-  $('portrait').textContent=pick.glyph;
-  $('portrait').style.fontSize=pick.glyph.length>1?'15px':'19px';
-  $('portrait').style.background='linear-gradient(160deg,'+pick.col+'55,#0b2a1d)';
+  $('portrait').textContent='';
+  $('portrait').style.background='url('+portrait(pick.id,34)+') center/cover';
   for(let i=0;i<3;i++){
     const btn=$('sk'+(i+1));
     btn.querySelector('.nm').textContent=pick.skills[i].n;
@@ -268,7 +286,7 @@ function addGoldXp(hero,gold,xp){
 }
 
 function attack(u,target){
-  u.atkTimer=u.atkInt;
+  u.atkTimer=u.atkInt; u.atkFlash=1;
   u.face=target.x<u.x?-1:1;
   if(u.kind==='hero'&&u.range<150){ // melee slash
     dealDamage(target,u.dmg,u);
@@ -311,6 +329,10 @@ function castSkill(u,idx){
     case 'aoe':{
       const px=sk.atSelf?u.x:aim.x, py=sk.atSelf?u.y:aim.y;
       aoe(px,py,sk.radius,u,dmg,h.col,{slow:sk.slow,stun:sk.stun,root:sk.root});
+      if(window.WG_FX){
+        if(u.heroId==='iwa'||u.heroId==='bihun'||u.heroId==='dadang') WG_FX.quake(px,py,sk.radius,h.col);
+        else WG_FX.burst(px,py,sk.radius,h.col,u.heroId==='ahong'||u.heroId==='mail'?'spark':'petal');
+      }
       break;}
     case 'healAll':{
       for(const a of aliveAllies(u)){
@@ -321,6 +343,7 @@ function castSkill(u,idx){
         if(sk.shield){ a.shield=sk.shield+lv*6; a.shieldT=5; }
         floatText(a.x,a.y-30,'+'+Math.round(amt),'#9dff6b');
         ring(a.x,a.y,46,'#9dff6b');
+        if(window.WG_FX) WG_FX.heal(a.x,a.y,h.col);
       }
       break;}
     case 'healOne':{
@@ -335,6 +358,7 @@ function castSkill(u,idx){
       t.hp=Math.min(t.maxHp,t.hp+amt);
       floatText(t.x,t.y-30,'+'+Math.round(amt),'#9dff6b');
       ring(t.x,t.y,50,'#9dff6b');
+      if(window.WG_FX) WG_FX.heal(t.x,t.y,h.col);
       break;}
     case 'shieldAll':{
       for(const a of aliveAllies(u)){
@@ -342,16 +366,19 @@ function castSkill(u,idx){
         if(Math.hypot(a.x-u.x,a.y-u.y)>(sk.radius||430)) continue;
         a.shield=sk.amount+lv*8; a.shieldT=sk.dur||4;
         ring(a.x,a.y,44,'#9fe6ff');
+        if(window.WG_FX) WG_FX.dome(a.x,a.y,46,h.col);
       }
       break;}
     case 'shieldSelf':{
       u.shield=sk.amount+lv*10; u.shieldT=sk.dur||5;
       ring(u.x,u.y,50,'#a0b4ff');
+      if(window.WG_FX) WG_FX.dome(u.x,u.y,54,h.col);
       break;}
     case 'selfBuff':{
       u.dmgCut=sk.dmgCut||0.45; u.dmgCutT=sk.dur||3;
       if(sk.heal){ u.hp=Math.min(u.maxHp,u.hp+sk.heal+lv*8); floatText(u.x,u.y-32,'+'+Math.round(sk.heal+lv*8),'#9dff6b'); }
       ring(u.x,u.y,60,'#ffd86b');
+      if(window.WG_FX) WG_FX.dome(u.x,u.y,50,h.col);
       break;}
     case 'dash':{
       const sx=u.x, sy=u.y;
@@ -362,6 +389,7 @@ function castSkill(u,idx){
           dealDamage(e,dmg,u);
       }
       for(let i=0;i<10;i++) addPart(lerp(sx,u.x,Math.random()),lerp(sy,u.y,Math.random())+rnd(-14,14),rnd(-30,30),rnd(-30,30),h.col,0.3,3);
+      if(window.WG_FX){ WG_FX.dash(sx,sy,u.x,u.y,h.col); WG_FX.blink(u.x,u.y,h.col); }
       break;}
     case 'cone':{
       for(const e of G.units){
@@ -374,6 +402,7 @@ function castSkill(u,idx){
         }
       }
       slashArc(u,sk.radius||230,h.col);
+      if(window.WG_FX) WG_FX.slash(u.x,u.y,u.face,sk.radius||230,h.col);
       break;}
     case 'line':{
       const L=sk.len||600, Wd=sk.width||70;
@@ -386,6 +415,7 @@ function castSkill(u,idx){
         }
       }
       for(let i=0;i<16;i++) addPart(u.x+u.face*i*(L/16),u.y+rnd(-Wd/3,Wd/3),u.face*80,rnd(-14,14),h.col,0.32,4);
+      if(window.WG_FX) WG_FX.beam(u.x,u.y,u.face,L,Wd*1.5,h.col);
       break;}
     case 'fan':{
       const t=nearestEnemy(u,560);
@@ -404,6 +434,7 @@ function castSkill(u,idx){
         if(sk.root) tgt.stun=Math.max(tgt.stun,sk.root);
         if(sk.slow) tgt.slow=Math.max(tgt.slow,sk.slow);
         ring(tgt.x,tgt.y,60,h.col);
+        if(window.WG_FX) WG_FX.bind(tgt.x,tgt.y,h.col);
       }
       break;}
     case 'execute':{
@@ -411,6 +442,7 @@ function castSkill(u,idx){
         const bonus=tgt.hp/tgt.maxHp<0.4?(sk.bonus||0):0;
         dealDamage(tgt,dmg+bonus,u);
         boom(tgt.x,tgt.y,h.col,16);
+        if(window.WG_FX){ WG_FX.strike(tgt.x,tgt.y,h.col); WG_FX.slash(tgt.x,tgt.y,u.face,70,h.col); }
       }
       break;}
     case 'multi':{
@@ -471,12 +503,14 @@ function castSpell(u,kind){
   if(!u||u.dead||u.stun>0||G.over) return false;
   if(kind==='recall'){
     if(u.recallT>0){ u.recallT=0; floatText(u.x,u.y-40,'BATAL','#ffb8cf'); return true; }
-    u.recallT=4; floatText(u.x,u.y-40,'RECALL...','#7ce0ff'); ring(u.x,u.y,60,'#7ce0ff'); return true;
+    u.recallT=4; floatText(u.x,u.y-40,'RECALL...','#7ce0ff'); ring(u.x,u.y,60,'#7ce0ff');
+    if(window.WG_FX) WG_FX.dome(u.x,u.y,40,'#7ce0ff'); return true;
   }
   if(kind==='regen'){
     if(u.sp.regen>0) return false;
     u.sp.regen=SPELL_CD.regen; u.regenT=4;
-    floatText(u.x,u.y-40,'REGEN','#9dff6b'); ring(u.x,u.y,60,'#9dff6b'); return true;
+    floatText(u.x,u.y-40,'REGEN','#9dff6b'); ring(u.x,u.y,60,'#9dff6b');
+    if(window.WG_FX) WG_FX.heal(u.x,u.y,'#9dff6b'); return true;
   }
   if(kind==='flick'){
     if(u.sp.flick>0) return false;
@@ -484,8 +518,10 @@ function castSpell(u,kind){
     let dx=input.joy.dx, dy=input.joy.dy;
     if(Math.hypot(dx,dy)<0.2){ dx=u.face; dy=0; }
     const m=Math.hypot(dx,dy)||1;
+    const fx0=u.x,fy0=u.y;
     for(let i=0;i<10;i++) addPart(u.x+rnd(-8,8),u.y+rnd(-8,8),rnd(-60,60),rnd(-60,60),'#ffd86b',0.4,4);
     u.x=clamp(u.x+dx/m*260,60,WORLD.w-60); u.y=clamp(u.y+dy/m*260,60,WORLD.h-60);
+    if(window.WG_FX){ WG_FX.blink(fx0,fy0,'#ffd86b'); WG_FX.blink(u.x,u.y,'#ffd86b'); }
     for(let i=0;i<10;i++) addPart(u.x+rnd(-8,8),u.y+rnd(-8,8),rnd(-60,60),rnd(-60,60),'#ffd86b',0.4,4);
     ring(u.x,u.y,70,'#ffd86b'); return true;
   }
@@ -511,6 +547,7 @@ function moveToward(u,tx,ty,spd,dt){
   const dx=tx-u.x,dy=ty-u.y,d=Math.hypot(dx,dy);
   if(d<1) return;
   const nx=dx/d,ny=dy/d;
+  u.mv=0.12;
   const step=Math.min(spd*dt,d);
   u.x+=nx*step; u.y+=ny*step;
   if(Math.abs(nx)>0.15) u.face=nx>0?1:-1;
@@ -597,6 +634,8 @@ function update(dt){
   for(const u of G.units){
     if(u.dead) continue;
     u.anim+=dt;
+    if(u.atkFlash>0) u.atkFlash=Math.max(0,u.atkFlash-dt*3.2);
+    if(u.mv>0) u.mv-=dt;
     if(u.stun>0){ u.stun-=dt; continue; }
     if(u.slow>0) u.slow-=dt;
     if(u.dmgCutT>0) u.dmgCutT-=dt;
@@ -644,6 +683,7 @@ function update(dt){
           if(Math.hypot(e.x-tx,e.y-ty)<90) dealDamage(e,p.dmg,p.src||{team:p.team,kind:'minion'});
         }
         ring(tx,ty,90,p.col);
+        if(window.WG_FX) WG_FX.strike(tx,ty,p.col);
         G.projs.splice(i,1); continue;
       }
       if(p.target&&!p.target.dead) dealDamage(p.target,p.dmg,p.src||{team:p.team,kind:'minion'});
@@ -659,6 +699,7 @@ function update(dt){
     p.x+=dx/d*p.speed*dt; p.y+=dy/d*p.speed*dt;
   }
 
+  if(window.WG_FX) WG_FX.update(dt);
   // particles
   for(let i=G.parts.length-1;i>=0;i--){
     const q=G.parts[i];
@@ -765,19 +806,17 @@ function drawHeroBody(u){
   // shadow
   ctx.fillStyle='rgba(0,0,0,0.35)';
   ctx.beginPath(); ctx.ellipse(u.x,u.y+u.r*0.8,u.r*0.9,u.r*0.35,0,0,TAU); ctx.fill();
-  // team ring
+  // team ring (di kaki)
   ctx.strokeStyle=TEAM_COL[u.team][0]; ctx.lineWidth=2.5;
-  ctx.beginPath(); ctx.arc(u.x,u.y+bob,u.r+5,0,TAU); ctx.stroke();
-  // body
-  const grd=ctx.createRadialGradient(u.x-u.r*0.3,u.y-u.r*0.4,2,u.x,u.y,u.r*1.15);
-  grd.addColorStop(0,'#ffffff'); grd.addColorStop(0.35,u.col); grd.addColorStop(1,'rgba(0,0,0,0.55)');
-  ctx.fillStyle=grd;
-  ctx.beginPath(); ctx.arc(u.x,u.y+bob,u.r,0,TAU); ctx.fill();
-  // glyph
-  ctx.fillStyle='rgba(6,20,14,0.9)';
-  ctx.font='bold '+(u.glyph.length>1?12:17)+'px system-ui,sans-serif';
-  ctx.textAlign='center'; ctx.textBaseline='middle';
-  ctx.fillText(u.glyph,u.x,u.y+bob+1);
+  ctx.beginPath(); ctx.ellipse(u.x,u.y+u.r*0.8,u.r+7,(u.r+7)*0.42,0,0,TAU); ctx.stroke();
+  ctx.fillStyle=TEAM_COL[u.team][0]+'22';
+  ctx.beginPath(); ctx.ellipse(u.x,u.y+u.r*0.8,u.r+7,(u.r+7)*0.42,0,0,TAU); ctx.fill();
+  // body (sprite unik per hero)
+  ctx.save();
+  ctx.translate(u.x,u.y+bob+u.r*0.55);
+  const moving=u.isPlayer?(Math.hypot(input.joy.dx,input.joy.dy)>0.15):(u.mv>0);
+  if(window.WG_SPRITES) window.WG_SPRITES.draw(ctx,u.heroId,{face:u.face,moving:moving,t:u.anim,atk:u.atkFlash||0});
+  ctx.restore();
   // stun stars
   if(u.stun>0){
     for(let i=0;i<3;i++){
@@ -936,6 +975,9 @@ function render(){
     ctx.restore();
   }
 
+  // efek skill
+  if(window.WG_FX) WG_FX.draw(ctx);
+
   // particles
   for(const q of G.parts){
     const a=Math.max(0,q.life/q.max);
@@ -1057,8 +1099,7 @@ function buildHeroCards(){
     const d=document.createElement('div');
     d.className='hcard'+(h.id===RS.hero?' sel':'');
     d.dataset.id=h.id;
-    d.innerHTML='<div class="av" style="background:linear-gradient(160deg,'+h.col+'66,#0b2a1d);color:#eafff2;font-size:'+(h.glyph.length>1?'15px':'19px')+'">'+h.glyph+
-      '</div><div class="nm">'+h.name+'</div><div class="rl">'+h.role+'</div>';
+    d.innerHTML='<div class="av"><img src="'+portrait(h.id,44)+'" alt=""></div><div class="nm">'+h.name+'</div><div class="rl">'+h.role+'</div>';
     d.onclick=()=>{ RS.hero=h.id; buildHeroCards(); renderRoom(); };
     wrap.appendChild(d);
   });
@@ -1076,7 +1117,7 @@ function renderRoom(){
       const isMe=(team===RS.team&&i===0);
       const d=document.createElement('div');
       d.className='slot'+(isMe?' me':'');
-      d.innerHTML='<div class="sg" style="background:linear-gradient(160deg,'+h.col+'66,#0b2a1d)">'+h.glyph+'</div>'+
+      d.innerHTML='<div class="sg"><img src="'+portrait(h.id,24)+'" alt=""></div>'+
         '<div class="sn">'+(isMe?'KAMU · '+h.name:(team===RS.team?h.name:'BOT · '+h.name))+'</div>';
       el.appendChild(d);
     }
@@ -1258,6 +1299,8 @@ function boot(){
     coreA:Math.round((G.units.find(u=>u.kind==='core'&&u.team===0)||{hp:0}).hp),
     coreB:Math.round((G.units.find(u=>u.kind==='core'&&u.team===1)||{hp:0}).hp)}):null;
   window.__WAR_HEROES=()=>G?G.units.filter(u=>u.kind==='hero').map(u=>({n:u.heroName,t:u.team,x:Math.round(u.x),y:Math.round(u.y),hp:Math.round(u.hp),dead:u.dead,lane:u.lane})):null;
+  window.__WAR_CAST=(i)=>{ const pl=G.player; pl.cd=[0,0,0]; pl.mana=pl.maxMana; return castSkill(pl,i); };
+  window.__WAR_BACK=()=>{ G=null; $('hud').classList.add('hidden'); hideAllScreens(); $('home').classList.remove('hidden'); };
   window.__WAR_SIM=(sec)=>{ if(!G) return null; const n=Math.floor(sec*60);
     for(let i=0;i<n;i++){ update(1/60); if(G.over) break; }
     return window.__WAR_DEBUG(); };
