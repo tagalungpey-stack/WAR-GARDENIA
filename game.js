@@ -832,13 +832,11 @@ function drawHero(u){ upright(u,()=>drawHeroBody(u)); }
 
 const MULTI={kill:'KILL',firstblood:'FIRST BLOOD',double:'DOUBLE KILL',triple:'TRIPLE KILL',maniac:'MANIAC',savage:'SAVAGE'};
 function registerKillStreak(killer,victim){
-  if(!G) return;
-  if(victim&&victim.isPlayer){ G.streak=0; }
-  if(!killer||!killer.isPlayer) return;
-  const now=G.t;
-  if(G.lastKillT==null||now-G.lastKillT>6) G.streak=0;
-  G.streak=(G.streak||0)+1; G.lastKillT=now;
-  const n=G.streak;
+  if(!G||!killer||killer.kind!=='hero') return;
+  const now=G.t||0;
+  if(killer.lastKillT==null||now-killer.lastKillT>6) killer.streak=0;
+  killer.streak=(killer.streak||0)+1; killer.lastKillT=now;
+  const n=killer.streak;
   let name;
   if(n>=5) name='savage';
   else if(n===4) name='maniac';
@@ -846,7 +844,8 @@ function registerKillStreak(killer,victim){
   else if(n===2) name='double';
   else { name = G.firstBlood?'kill':'firstblood'; G.firstBlood=true; }
   sfx.announce(name);
-  G.banner={txt:MULTI[name],t:0,dur:name==='kill'?1.1:1.7};
+  G.banner={txt:MULTI[name],name:(killer.heroName||'HERO').toUpperCase(),
+    team:killer.team,self:!!killer.isPlayer,t:0,dur:name==='kill'?1.2:1.8};
 }
 function drawBanner(){
   if(!G||!G.banner) return;
@@ -859,6 +858,15 @@ function drawBanner(){
   ctx.scale(sc,sc);
   ctx.textAlign='center'; ctx.textBaseline='middle';
   const size=Math.round(Math.min(W*0.085,46));
+  const tc=b.team===1?'#ff9ecb':'#8ef0b0';
+  // nama hero pelaku
+  const ns=Math.round(size*0.46);
+  ctx.font='800 '+ns+'px system-ui,sans-serif';
+  ctx.lineWidth=6; ctx.strokeStyle='rgba(0,0,0,0.7)';
+  const nm=(b.self?'KAMU · ':'')+(b.name||'');
+  ctx.strokeText(nm,0,-size*0.78); 
+  ctx.fillStyle=tc; ctx.fillText(nm,0,-size*0.78);
+  // teks multi kill
   ctx.font='900 '+size+'px system-ui,sans-serif';
   const g=ctx.createLinearGradient(0,-size*0.7,0,size*0.5);
   g.addColorStop(0,'#ffffff'); g.addColorStop(0.45,'#ffe9a0'); g.addColorStop(1,'#ff9f43');
@@ -1403,7 +1411,7 @@ function bindInput(){
   const bc=$('btnClassic'); if(bc) bc.onclick=()=>openRoom('klasik');
   const br=$('btnRank'); if(br) br.onclick=()=>openRoom('rank');
   $('btnTeam').onclick=()=>{ RS.team=1-RS.team; renderRoom(); };
-  $('btnPlay').onclick=()=>startGame(RS.hero,RS.team,RS.mode,RS.code);
+  $('btnPlay').onclick=()=>{ annUnlock(); startGame(RS.hero,RS.team,RS.mode,RS.code); };
   $('btnBack').onclick=()=>{ hideAllScreens(); $('home').classList.remove('hidden'); refreshHome(); };
   $('btnAgain').onclick=()=>{ G=null; openRoom(RS.mode); };
   $('btnHome').onclick=()=>{ G=null; $('hud').classList.add('hidden'); hideAllScreens(); $('home').classList.remove('hidden'); refreshHome(); };
@@ -1448,6 +1456,21 @@ function boot(){
   document.addEventListener('touchstart',annUnlock,{once:true});
   window.__WAR_FREEZE_BANNER=()=>{ if(G&&G.banner){ G.banner.dur=1e9; G.banner.t=3e8; } };
   window.__WAR_TOWERCAM=()=>{ const t=G.units.find(u=>u.kind==='tower'&&u.team===1); if(!t) return; G.player.x=t.x-230; G.player.y=t.y+40; G.cam.x=Math.max(0,t.x-W/(2*G.zoom)); G.cam.y=Math.max(0,t.y-H/(2*G.zoom*G.tilt)); G.__lockCam=true; };
+  window.__WAR_REALKILL=()=>{
+    const pl=G.player; const foe=G.units.find(u=>u.kind==='hero'&&u.team!==pl.team&&!u.dead);
+    if(!foe) return 'nofoe';
+    foe.x=pl.x+30; foe.y=pl.y; foe.hp=1; foe.shield=0;
+    dealDamage(foe,50,pl);
+    return JSON.stringify({dead:!!foe.dead,streak:G.streak,banner:G.banner?G.banner.txt:null,kills:pl.kills,audio:ANN_CUR?ANN_CUR.src.split('/').pop():null});
+  };
+  window.__WAR_ENEMYKILL=()=>{
+    const foe=G.units.find(u=>u.kind==='hero'&&u.team===1&&!u.dead);
+    const ally=G.units.find(u=>u.kind==='hero'&&u.team===0&&!u.dead&&u!==G.player)||G.player;
+    if(!foe||!ally) return 'skip';
+    foe.x=ally.x+30; foe.y=ally.y; ally.hp=1; ally.shield=0;
+    dealDamage(ally,50,foe);
+    return JSON.stringify({banner:G.banner?G.banner.txt:null,name:G.banner?G.banner.name:null,team:G.banner?G.banner.team:null,audio:ANN_CUR?ANN_CUR.src.split('/').pop():null});
+  };
   window.__WAR_STATS=()=>({t:Math.round(G.t),over:!!G.over,score:G.score,towers:G.units.filter(u=>u.kind==='tower'&&!u.dead).length,minions:G.units.filter(u=>u.kind==='minion'&&!u.dead).length,heroes:G.units.filter(u=>u.kind==='hero'&&!u.dead).length,coreHp:G.units.filter(u=>u.kind==='core').map(u=>Math.round(u.hp))});
   window.__WAR_LASTAUDIO=()=>{ const a=ANN_CUR; return a?({src:a.src.split('/').pop(),ready:a.readyState,paused:a.paused,time:a.currentTime,dur:a.duration}):null; };
   window.__WAR_KILLTEST=()=>{ const pl=G.player; registerKillStreak(pl,{isPlayer:false}); return G.streak+':'+(G.banner?G.banner.txt:'-'); };
