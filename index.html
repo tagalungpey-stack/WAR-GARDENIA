@@ -41,21 +41,66 @@
     <div id="respawnMsg" class="hidden">RESPAWN <b id="respT">0</b></div>
   </div>
 
-  <!-- ================= HOME ================= -->
-  <div id="home" class="screen">
-    <div class="glow"></div>
-    <h1>WAR <span>GARDENIA</span></h1>
-    <p class="tag">5 vs 5 · offline · hancurkan inti musuh</p>
-    <div id="rankCard">
-      <div class="rkIcon" id="rkIcon">🌱</div>
-      <div class="rkTxt"><b id="rkName">Warrior</b><span id="rkPts">0 poin</span></div>
-      <div class="rkStat"><b id="rkWins">0</b><span>MENANG</span></div>
-      <div class="rkStat"><b id="rkLose">0</b><span>KALAH</span></div>
+  <!-- ================= LOBBY / HOME ================= -->
+  <div id="home" class="screen lobby">
+    <div class="lobbyBg"></div>
+
+    <div class="topbar2">
+      <button class="profile" id="profBtn">
+        <div class="pAvatar" id="pAvatar">P</div>
+        <div class="pInfo"><b id="pName">Pemain</b><span>Lv <i id="pLv">1</i></span></div>
+      </button>
+      <div class="cur">
+        <div class="curItem"><span class="ci coin">◆</span><b id="cCoin">0</b></div>
+        <div class="curItem"><span class="ci gem">✦</span><b id="cGem">0</b></div>
+      </div>
+      <button class="iconBtn" id="btnMail">✉</button>
+      <button class="iconBtn" id="btnGear">⚙</button>
     </div>
-    <button id="btnClassic" class="big">MODE KLASIK</button>
-    <button id="btnRank" class="big rank">MODE RANK</button>
-    <p class="hint">Klasik: santai tanpa poin · Rank: naik tingkat Warrior sampai Mythic</p>
-    <a id="dlApk" href="unduh/">UNDUH APK ANDROID</a>
+
+    <div class="rail">
+      <button class="railBtn" data-sheet="shop"><span>🛒</span><i>Toko</i></button>
+      <button class="railBtn" data-sheet="event"><span>🚩</span><i>Event</i></button>
+      <button class="railBtn" data-sheet="starlight"><span>★</span><i>Starlight</i></button>
+      <button class="railBtn" data-sheet="diskon"><span>%</span><i>Diskon</i></button>
+    </div>
+
+    <div class="friends">
+      <div class="frHead">ONLINE <b id="frCount">5/24</b></div>
+      <div class="frList" id="frList"></div>
+    </div>
+
+    <div class="modeWrap">
+      <button class="modeBig" id="modeClassic">
+        <span class="mIcon">⚔</span>
+        <span class="mName">KLASIK</span>
+        <span class="mSub">5 vs 5 · tanpa poin rank</span>
+      </button>
+      <button class="modeBig rank" id="modeRank">
+        <span class="mIcon">🏆</span>
+        <span class="mName">RANK</span>
+        <span class="mSub" id="rankSub">🌱 Warrior · 0 poin</span>
+      </button>
+    </div>
+
+    <div class="chatBox" id="chatBox"><b>Rannz</b><span id="chatTxt">3 rank legend</span></div>
+
+    <nav class="bottomNav">
+      <button data-sheet="daily"><span>📋</span><i>Daily</i></button>
+      <button data-act="room"><span>🛡</span><i>Persiapan</i></button>
+      <button data-sheet="heroes"><span>🪖</span><i>Heroes</i></button>
+      <button data-sheet="ach"><span>🏅</span><i>Pencapaian</i></button>
+      <button data-sheet="esports"><span>🎖</span><i>Esports</i></button>
+      <button data-sheet="inv"><span>🧰</span><i>Inventory</i></button>
+    </nav>
+  </div>
+
+  <!-- ================= SHEET ================= -->
+  <div id="sheet" class="sheet hidden">
+    <div class="sheetCard">
+      <div class="sheetHead"><b id="sheetTitle">Judul</b><button id="sheetClose">✕</button></div>
+      <div id="sheetBody"></div>
+    </div>
   </div>
 
   <!-- ================= ROOM ================= -->
@@ -97,5 +142,6 @@
   </div>
 </div>
 <script src="game.js"></script>
+<script src="lobby.js"></script>
 </body>
 </html>

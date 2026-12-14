@@ -944,7 +944,7 @@ function updateHUD(){
 
 /* ---------------- SCREENS ---------------- */
 function hideAllScreens(){
-  ['home','room','result','pause'].forEach(id=>$(id).classList.add('hidden'));
+  ['home','room','result','pause','sheet'].forEach(id=>{ const el=$(id); if(el) el.classList.add('hidden'); });
 }
 const RANKS=[{n:'Warrior',i:'🌱',min:0},{n:'Elite',i:'🌿',min:120},{n:'Master',i:'🍀',min:280},{n:'Grandmaster',i:'🌺',min:480},{n:'Mythic',i:'🌸',min:720}];
 function loadRank(){ try{ return Object.assign({p:0,w:0,l:0},JSON.parse(localStorage.getItem('wg_rank')||'{}')); }catch(e){ return {p:0,w:0,l:0}; } }
@@ -953,11 +953,9 @@ function rankOf(p){ let r=RANKS[0]; for(const x of RANKS) if(p>=x.min) r=x; retu
 
 function refreshHome(){
   const r=loadRank(), rk=rankOf(r.p);
-  $('rkIcon').textContent=rk.i;
-  $('rkName').textContent=rk.n;
-  $('rkPts').textContent=r.p+' poin rank';
-  $('rkWins').textContent=r.w;
-  $('rkLose').textContent=r.l;
+  const rs=$('rankSub');
+  if(rs) rs.textContent=rk.i+' '+rk.n+' · '+r.p+' poin';
+  if(window.WG&&window.WG.sync) window.WG.sync();
 }
 
 const RS={mode:'klasik',team:0,hero:'veriop',code:'------'};
@@ -1039,6 +1037,7 @@ function showResult(win){
   } else {
     rd.classList.add('hidden');
   }
+  if(window.WG&&window.WG.reward) window.WG.reward(win);
   hideAllScreens();
   $('hud').classList.add('hidden');
   $('result').classList.remove('hidden');
@@ -1117,8 +1116,8 @@ function bindInput(){
   $('btnResume').onclick=()=>{ G.paused=false; $('pause').classList.add('hidden'); };
   $('btnQuit').onclick=()=>{ G=null; $('hud').classList.add('hidden'); $('pause').classList.add('hidden'); openRoom(RS.mode); };
 
-  $('btnClassic').onclick=()=>openRoom('klasik');
-  $('btnRank').onclick=()=>openRoom('rank');
+  const bc=$('btnClassic'); if(bc) bc.onclick=()=>openRoom('klasik');
+  const br=$('btnRank'); if(br) br.onclick=()=>openRoom('rank');
   $('btnTeam').onclick=()=>{ RS.team=1-RS.team; renderRoom(); };
   $('btnPlay').onclick=()=>startGame(RS.hero,RS.team,RS.mode,RS.code);
   $('btnBack').onclick=()=>{ hideAllScreens(); $('home').classList.remove('hidden'); refreshHome(); };
@@ -1149,6 +1148,8 @@ function boot(){
   resize(); buildGround(); bindInput(); refreshHome();
   hideAllScreens(); $('home').classList.remove('hidden');
   requestAnimationFrame(loop);
+  window.WG=Object.assign(window.WG||{},{openRoom,startGame,refreshHome});
+  window.WG_HEROES=HEROES;
   window.__WAR_READY__=true;
   window.__WAR_DEBUG=()=>G?({units:G.units.length,t:+G.t.toFixed(1),hp:Math.round(G.player.hp),
     mana:Math.round(G.player.mana),lvl:G.player.level,over:G.over,score:G.score,
