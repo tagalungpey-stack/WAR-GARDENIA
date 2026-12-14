@@ -111,7 +111,7 @@ function startGame(heroId,playerTeam,mode,room){
   const pick=heroById(heroId);
   playerTeam=playerTeam||0;
   G={units:[],projs:[],parts:[],texts:[],t:0,wave:0,nextWave:5,over:false,winner:-1,
-     score:[0,0],paused:false,cam:{x:0,y:0},zoom:1,player:null,
+     score:[0,0],paused:false,cam:{x:0,y:0},zoom:1,tilt:0.66,player:null,
      mode:mode||'klasik',room:room||'------',team:playerTeam};
 
   for(let team=0;team<2;team++){
@@ -135,7 +135,8 @@ function startGame(heroId,playerTeam,mode,room){
       y:LANES[lane]+rnd(-50,50),r:20,hp:h.hp,maxHp:h.hp,dmg:h.dmg,range:h.range,
       speed:h.speed,atkInt:h.atkInt,heroId:h.id,heroName:h.name,glyph:h.glyph,col:h.col,
       lane,mana:h.mana,maxMana:h.mana,level:1,xp:0,baseHp:h.hp,baseDmg:h.dmg,
-      respawn:0,kills:0,deaths:0,cd:[0,0,0],isPlayer:!!isPlayer,aiTimer:rnd(0,1.2),gold:0});
+      respawn:0,kills:0,deaths:0,cd:[0,0,0],isPlayer:!!isPlayer,aiTimer:rnd(0,1.2),gold:0,
+      sp:{recall:0,regen:0,flick:0},recallT:0,regenT:0});
   };
 
   G.player=mkHero(pick.id,playerTeam,1,true);
@@ -218,6 +219,7 @@ function dealDamage(target,amount,source,opts){
     target.shield-=abs; dmg-=abs;
   }
   target.hp-=dmg;
+  if(target.recallT>0){ target.recallT=0; }
   floatText(target.x,target.y-18,Math.round(dmg),source&&source.team===0?'#b6ffd4':'#ffb8cf');
   for(let i=0;i<3;i++) addPart(target.x+rnd(-8,8),target.y+rnd(-8,8),rnd(-40,40),rnd(-70,-20),'#ffd6e8',0.35,3);
   if(source&&source.kind==='hero') sfx.hit();
@@ -462,6 +464,48 @@ function shoot(src,x,y,tx,ty,dmg,col){
   G.projs.push({src,x,y,tx,ty,target:null,team:src.team,dmg,speed:720,col,r:5});
 }
 
+
+/* ---------------- BATTLE SPELLS (Recall / Regen / Flicker) ---------------- */
+const SPELL_CD={recall:0,regen:35,flick:60};
+function castSpell(u,kind){
+  if(!u||u.dead||u.stun>0||G.over) return false;
+  if(kind==='recall'){
+    if(u.recallT>0){ u.recallT=0; floatText(u.x,u.y-40,'BATAL','#ffb8cf'); return true; }
+    u.recallT=4; floatText(u.x,u.y-40,'RECALL...','#7ce0ff'); ring(u.x,u.y,60,'#7ce0ff'); return true;
+  }
+  if(kind==='regen'){
+    if(u.sp.regen>0) return false;
+    u.sp.regen=SPELL_CD.regen; u.regenT=4;
+    floatText(u.x,u.y-40,'REGEN','#9dff6b'); ring(u.x,u.y,60,'#9dff6b'); return true;
+  }
+  if(kind==='flick'){
+    if(u.sp.flick>0) return false;
+    u.sp.flick=SPELL_CD.flick;
+    let dx=input.joy.dx, dy=input.joy.dy;
+    if(Math.hypot(dx,dy)<0.2){ dx=u.face; dy=0; }
+    const m=Math.hypot(dx,dy)||1;
+    for(let i=0;i<10;i++) addPart(u.x+rnd(-8,8),u.y+rnd(-8,8),rnd(-60,60),rnd(-60,60),'#ffd86b',0.4,4);
+    u.x=clamp(u.x+dx/m*260,60,WORLD.w-60); u.y=clamp(u.y+dy/m*260,60,WORLD.h-60);
+    for(let i=0;i<10;i++) addPart(u.x+rnd(-8,8),u.y+rnd(-8,8),rnd(-60,60),rnd(-60,60),'#ffd86b',0.4,4);
+    ring(u.x,u.y,70,'#ffd86b'); return true;
+  }
+  return false;
+}
+function tickSpells(u,dt){
+  for(const k in u.sp) if(u.sp[k]>0) u.sp[k]=Math.max(0,u.sp[k]-dt);
+  if(u.regenT>0){ u.regenT-=dt; u.hp=Math.min(u.maxHp,u.hp+u.maxHp*0.07*dt); }
+  if(u.recallT>0){
+    u.recallT-=dt;
+    if(Math.random()<dt*10) addPart(u.x+rnd(-14,14),u.y+rnd(-10,10),0,rnd(-60,-20),'#7ce0ff',0.5,3);
+    if(u.recallT<=0){
+      const c=CORE_POS[u.team];
+      u.x=c.x+(u.team===0?90:-90); u.y=c.y+rnd(-50,50);
+      u.hp=Math.min(u.maxHp,u.hp+u.maxHp*0.25);
+      ring(u.x,u.y,80,'#7ce0ff'); floatText(u.x,u.y-40,'KEMBALI','#7ce0ff');
+    }
+  }
+}
+
 /* ---------------- AI + CONTROL ---------------- */
 function moveToward(u,tx,ty,spd,dt){
   const dx=tx-u.x,dy=ty-u.y,d=Math.hypot(dx,dy);
@@ -500,6 +544,7 @@ function towerAct(u,dt){
 function heroAI(h,dt,spd){
   h.atkTimer-=dt;
   const core=G.units.find(o=>o.kind==='core'&&o.team===h.team&&!o.dead);
+  if(h.hp<h.maxHp*0.45&&h.sp&&h.sp.regen<=0&&h.regenT<=0) castSpell(h,'regen');
   if(h.hp<h.maxHp*0.3&&core){
     moveToward(h,core.x,core.y,spd*1.15,dt);
     if(dist(h,core)<250) h.hp=Math.min(h.maxHp,h.hp+h.maxHp*0.18*dt);
@@ -539,7 +584,7 @@ function playerAct(p,dt,spd){
   if(k['a']||k['arrowleft'])vx-=1; if(k['d']||k['arrowright'])vx+=1;
   if(k['w']||k['arrowup'])vy-=1; if(k['s']||k['arrowdown'])vy+=1;
   const mag=Math.hypot(vx,vy);
-  if(mag>0.15) moveToward(p,p.x+vx/mag*100,p.y+vy/mag*100,spd*Math.min(1,mag),dt);
+  if(mag>0.15){ if(p.recallT>0) p.recallT=0; moveToward(p,p.x+vx/mag*100,p.y+vy/mag*100,spd*Math.min(1,mag),dt); }
   const t=nearestEnemy(p,p.range);
   if(t&&p.atkTimer<=0) attack(p,t);
 }
@@ -562,6 +607,7 @@ function update(dt){
     if(u.kind==='minion'){ minionAct(u,dt,spd); continue; }
     if(u.kind==='hero'){
       for(let i=0;i<3;i++) if(u.cd[i]>0) u.cd[i]=Math.max(0,u.cd[i]-dt);
+      tickSpells(u,dt);
       u.mana=Math.min(u.maxMana,u.mana+(7+u.level*1.1)*dt);
       if(u.isPlayer) playerAct(u,dt,spd); else heroAI(u,dt,spd);
       const core=G.units.find(o=>o.kind==='core'&&o.team===u.team&&!o.dead);
@@ -651,12 +697,12 @@ function separate(){
 }
 
 function updateCam(){
-  const z=G.zoom, vw=W/z, vh=H/z;
+  const z=G.zoom, T=G.tilt, vw=W/z, vh=H/(z*T);
   const p=G.player;
   let cx=(p?p.x:WORLD.w/2)-vw/2, cy=(p?p.y:WORLD.h/2)-vh/2;
   cx = vw>=WORLD.w ? (WORLD.w-vw)/2 : clamp(cx,0,WORLD.w-vw);
   cy = vh>=WORLD.h ? (WORLD.h-vh)/2 : clamp(cy,0,WORLD.h-vh);
-  G.cam.x=lerp(G.cam.x,cx,0.18); G.cam.y=lerp(G.cam.y,cy,0.18);
+  G.cam.x=lerp(G.cam.x,cx,0.2); G.cam.y=lerp(G.cam.y,cy,0.2);
 }
 
 /* ---------------- RENDER ---------------- */
@@ -704,7 +750,16 @@ function hpBar(u,w,yoff){
   if(u.shield>0){ ctx.fillStyle='rgba(160,220,255,0.75)'; ctx.fillRect(x,y,w2*clamp(u.shield/u.maxHp,0,1),5); }
 }
 
-function drawHero(u){
+function upright(u,fn){
+  ctx.save();
+  ctx.translate(u.x,u.y);
+  ctx.scale(1,1/G.tilt);
+  ctx.translate(-u.x,-u.y);
+  fn();
+  ctx.restore();
+}
+function drawHero(u){ upright(u,()=>drawHeroBody(u)); }
+function drawHeroBody(u){
   const t=G.t;
   const bob=Math.sin(u.anim*3)*1.6;
   // shadow
@@ -758,7 +813,8 @@ function drawHero(u){
   }
 }
 
-function drawMinion(m){
+function drawMinion(m){ upright(m,()=>drawMinionBody(m)); }
+function drawMinionBody(m){
   const col=m.team===0?'#7fe3ab':'#ff8fc0';
   ctx.fillStyle='rgba(0,0,0,0.3)';
   ctx.beginPath(); ctx.ellipse(m.x,m.y+m.r*0.8,m.r*0.85,m.r*0.3,0,0,TAU); ctx.fill();
@@ -774,7 +830,8 @@ function drawMinion(m){
   hpBar(m,m.r*2.6,m.r+11);
 }
 
-function drawTower(u){
+function drawTower(u){ upright(u,()=>drawTowerBody(u)); }
+function drawTowerBody(u){
   const col=TEAM_COL[u.team];
   ctx.fillStyle='rgba(0,0,0,0.4)';
   ctx.beginPath(); ctx.ellipse(u.x,u.y+16,34,14,0,0,TAU); ctx.fill();
@@ -795,7 +852,8 @@ function drawTower(u){
   hpBar(u,58,58);
 }
 
-function drawCore(u){
+function drawCore(u){ upright(u,()=>drawCoreBody(u)); }
+function drawCoreBody(u){
   const col=TEAM_COL[u.team];
   const pulse=1+Math.sin(G.t*2.2)*0.04;
   ctx.save();
@@ -825,7 +883,7 @@ function render(){
   if(!G) return;
   const z=G.zoom;
   ctx.save();
-  ctx.scale(z,z);
+  ctx.scale(z,z*G.tilt);
   ctx.translate(-G.cam.x,-G.cam.y);
 
   ctx.fillStyle=groundPat||'#0c2318';
@@ -844,6 +902,23 @@ function render(){
   ctx.strokeStyle='rgba(140,255,200,0.18)'; ctx.lineWidth=6;
   ctx.strokeRect(30,30,WORLD.w-60,WORLD.h-60);
 
+  // lingkaran jangkauan + garis bidik pemain
+  const pl=G.player;
+  if(pl&&!pl.dead){
+    ctx.save();
+    ctx.strokeStyle='rgba(255,226,120,0.55)'; ctx.lineWidth=2.2; ctx.setLineDash([10,8]);
+    ctx.beginPath(); ctx.arc(pl.x,pl.y,pl.range,0,TAU); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle='rgba(255,226,120,0.05)'; ctx.beginPath(); ctx.arc(pl.x,pl.y,pl.range,0,TAU); ctx.fill();
+    const tg=nearestEnemy(pl,Math.max(pl.range,360),'hero')||nearestEnemy(pl,Math.max(pl.range,360));
+    if(tg){
+      ctx.strokeStyle='rgba(255,90,90,0.8)'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(pl.x,pl.y); ctx.lineTo(tg.x,tg.y); ctx.stroke();
+      ctx.strokeStyle='rgba(255,90,90,0.9)'; ctx.lineWidth=2.5;
+      ctx.beginPath(); ctx.arc(tg.x,tg.y,tg.r+8,0,TAU); ctx.stroke();
+    }
+    ctx.restore();
+  }
   const list=G.units.filter(u=>!u.dead).sort((a,b)=>a.y-b.y);
   for(const u of list){
     if(u.kind==='core') drawCore(u);
@@ -857,7 +932,7 @@ function render(){
     ctx.save();
     ctx.shadowBlur=14; ctx.shadowColor=p.col;
     ctx.fillStyle=p.col;
-    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(p.x,p.y-8,p.r,p.r/G.tilt,0,0,TAU); ctx.fill();
     ctx.restore();
   }
 
@@ -882,7 +957,8 @@ function render(){
     ctx.globalAlpha=a;
     ctx.fillStyle=t.col; ctx.font='bold 15px system-ui,sans-serif';
     ctx.strokeStyle='rgba(0,0,0,0.7)'; ctx.lineWidth=3;
-    ctx.strokeText(t.txt,t.x,t.y); ctx.fillText(t.txt,t.x,t.y);
+    ctx.save(); ctx.translate(t.x,t.y); ctx.scale(1,1/G.tilt);
+    ctx.strokeText(t.txt,0,0); ctx.fillText(t.txt,0,0); ctx.restore();
   }
   ctx.globalAlpha=1;
   ctx.restore();
@@ -891,7 +967,7 @@ function render(){
 }
 
 function drawMinimap(){
-  const mw=104,mh=60, x=10, y=(window.__mmTop||52), pad=6;
+  const mw=150,mh=86, x=8, y=(window.__mmTop||46), pad=6;
   ctx.save();
   ctx.fillStyle='rgba(6,20,14,0.8)';
   ctx.strokeStyle='rgba(140,255,200,0.2)'; ctx.lineWidth=1;
@@ -909,7 +985,7 @@ function drawMinimap(){
   // camera box
   const z=G.zoom;
   ctx.strokeStyle='rgba(255,255,255,0.25)';
-  ctx.strokeRect(x+pad+G.cam.x*sx, y+pad+G.cam.y*sy, (W/z)*sx, (H/z)*sy);
+  ctx.strokeRect(x+pad+G.cam.x*sx, y+pad+G.cam.y*sy, (W/z)*sx, (H/(z*G.tilt))*sy);
   ctx.restore();
 }
 
@@ -936,6 +1012,17 @@ function updateHUD(){
       if(!num){ num=document.createElement('span'); num.className='cdnum'; btn.appendChild(num); }
       num.textContent=Math.ceil(cd);
     } else if(num) num.remove();
+  }
+  const spMap={skRecall:['recall',4],skHeal:['regen',SPELL_CD.regen],skFlick:['flick',SPELL_CD.flick]};
+  for(const id in spMap){
+    const btn=$(id); if(!btn) continue;
+    const k=spMap[id][0], mx=spMap[id][1], cd=p.sp[k];
+    const mask=btn.querySelector('.cdmask');
+    mask.style.height=(mx>0?100*clamp(cd/mx,0,1):0)+'%';
+    let num=btn.querySelector('.cdnum');
+    if(cd>0.06){ if(!num){ num=document.createElement('span'); num.className='cdnum'; btn.appendChild(num); } num.textContent=Math.ceil(cd); }
+    else if(num) num.remove();
+    if(k==='recall') btn.style.outline=p.recallT>0?'2px solid #7ce0ff':'none';
   }
   const rm=$('respawnMsg');
   if(p.dead&&!G.over){ rm.classList.remove('hidden'); $('respT').textContent=Math.ceil(Math.max(0,p.respawn)); }
@@ -1071,7 +1158,7 @@ function bindInput(){
   }
   cv.addEventListener('pointerdown',e=>{
     if(!G||G.paused||G.over) return;
-    if(e.clientX<W*0.52) startJoy(e.clientX,e.clientY);
+    if(e.clientX<W*0.5) startJoy(e.clientX,e.clientY);
   });
   cv.addEventListener('pointermove',e=>{ if(input.joy.on) moveJoy(e.clientX,e.clientY); });
   cv.addEventListener('pointerup',endJoy);
@@ -1084,6 +1171,14 @@ function bindInput(){
       e.preventDefault();
       if(!G||G.paused||G.over) return;
       castSkill(G.player,i-1);
+    });
+  });
+  [['skRecall','recall'],['skHeal','regen'],['skFlick','flick']].forEach(([id,k])=>{
+    const b=$(id); if(!b) return;
+    b.addEventListener('pointerdown',e=>{
+      e.preventDefault();
+      if(!G||G.paused||G.over) return;
+      castSpell(G.player,k);
     });
   });
   $('skAtk').addEventListener('pointerdown',e=>{
@@ -1101,9 +1196,12 @@ function bindInput(){
     const k=e.key.toLowerCase();
     input.keys[k]=true;
     if(!G||G.over) return;
-    if(k==='q') castSkill(G.player,0);
-    if(k==='w') castSkill(G.player,1);
-    if(k==='r') castSkill(G.player,2);
+    if(k==='q'||k==='1') castSkill(G.player,0);
+    if(k==='w'||k==='2') castSkill(G.player,1);
+    if(k==='r'||k==='3') castSkill(G.player,2);
+    if(k==='b') castSpell(G.player,'recall');
+    if(k==='f') castSpell(G.player,'flick');
+    if(k==='h') castSpell(G.player,'regen');
     if(k===' ') { e.preventDefault(); const t=nearestEnemy(G.player,520); if(t&&G.player.atkTimer<=0) attack(G.player,t); }
   });
   window.addEventListener('keyup',e=>{ input.keys[e.key.toLowerCase()]=false; });
@@ -1131,8 +1229,8 @@ function resize(){
   W=window.innerWidth; H=window.innerHeight;
   cv.width=Math.floor(W*DPR); cv.height=Math.floor(H*DPR);
   cv.style.width=W+'px'; cv.style.height=H+'px';
-  if(G) G.zoom=clamp(Math.min(W,H)/640,0.34,1.0);
-  window.__mmTop = 52;
+  if(G) G.zoom=clamp(Math.max(W,H)/1150,0.55,1.25);
+  window.__mmTop = 46;
 }
 window.addEventListener('resize',()=>{ resize(); });
 
