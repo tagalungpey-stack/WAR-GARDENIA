@@ -206,6 +206,7 @@ function boot(){
   sync(); renderFriends(); rotateChat();
   setInterval(()=>{ if(!$('home').classList.contains('hidden')) { renderFriends(); } },45000);
   setInterval(()=>{ if(!$('home').classList.contains('hidden')) rotateChat(); },11000);
+  var bd=document.getElementById('boot'); if(bd) bd.parentNode.removeChild(bd);
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot);
 else boot();
