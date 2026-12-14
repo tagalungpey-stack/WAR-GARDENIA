@@ -269,7 +269,7 @@ function dealDamage(target,amount,source,opts){
   if(target.recallT>0){ target.recallT=0; }
   floatText(target.x,target.y-18,Math.round(dmg),source&&source.team===0?'#b6ffd4':'#ffb8cf');
   for(let i=0;i<3;i++) addPart(target.x+rnd(-8,8),target.y+rnd(-8,8),rnd(-40,40),rnd(-70,-20),'#ffd6e8',0.35,3);
-  if(source&&source.kind==='hero') sfx.hit();
+  if(source&&source.kind==='hero'){ sfx.hit(); if(dmg>=40&&window.WG_FX) WG_FX.atkHit(target.x,target.y-8,source.col||'#ffffff',dmg>=90); }
   if(target.hp<=0) killUnit(target,source);
 }
 
@@ -318,8 +318,11 @@ function attack(u,target){
   u.atkTimer=u.atkInt; u.atkFlash=1;
   u.face=target.x<u.x?-1:1;
   if(u.kind==='hero'&&u.range<150){ // melee slash
+    const hc=u.col||'#b6ffd4';
+    if(window.WG_FX) WG_FX.atkSlash(u.x+u.face*24,u.y-8,u.face,hc,46);
     dealDamage(target,u.dmg,u);
-    for(let i=0;i<4;i++) addPart(u.x+u.face*20,u.y+rnd(-10,10),u.face*rnd(60,140),rnd(-40,40),'#ffffff',0.25,2.5);
+    if(window.WG_FX) WG_FX.atkHit(target.x,target.y-10,hc,false);
+    for(let i=0;i<5;i++) addPart(u.x+u.face*22,u.y+rnd(-12,12),u.face*rnd(80,170),rnd(-50,50),'#ffffff',0.28,2.5);
   } else {
     G.projs.push({src:u,x:u.x,y:u.y-10,tx:target.x,ty:target.y,target,team:u.team,dmg:u.dmg,
       speed:u.kind==='tower'||u.kind==='core'?760:620,col:u.kind==='hero'?u.col:(u.team===0?'#a8ffd0':'#ffb8dc'),
@@ -348,6 +351,7 @@ function castSkill(u,idx){
   const h=heroById(u.heroId), sk=h.skills[idx];
   if(!sk||u.cd[idx]>0||u.mana<sk.cost) return false;
   u.cd[idx]=sk.cd; u.mana-=sk.cost; sfx.skill();
+  if(window.WG_FX) WG_FX.cast(u.x,u.y,u.col||'#9df7ff');
   const lv=u.level, R=sk.range||620;
   const tgt=nearestEnemy(u,R);
   const heroT=nearestEnemy(u,R,'hero');
@@ -723,9 +727,11 @@ function update(dt){
         }
       }
       addPart(tx,ty,rnd(-20,20),rnd(-20,20),p.col,0.3,4);
+      if(window.WG_FX&&((p.src&&p.src.kind==='hero')||p.r>=5)) WG_FX.atkHit(tx,ty-6,p.col,p.r>=5);
       G.projs.splice(i,1); continue;
     }
     p.x+=dx/d*p.speed*dt; p.y+=dy/d*p.speed*dt;
+    if(window.WG_FX&&p.src&&p.src.kind==='hero'&&Math.random()<0.55) WG_FX.atkTrail(p.x,p.y-8,p.col);
   }
 
   if(window.WG_FX) WG_FX.update(dt);
@@ -1121,9 +1127,14 @@ function render(){
   // projectiles
   for(const p of G.projs){
     ctx.save();
-    ctx.shadowBlur=14; ctx.shadowColor=p.col;
+    const pr=p.r;
+    ctx.shadowBlur=16; ctx.shadowColor=p.col;
+    const pg=ctx.createRadialGradient(p.x,p.y-8,0,p.x,p.y-8,pr*2.4);
+    pg.addColorStop(0,'#ffffff'); pg.addColorStop(0.45,p.col); pg.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=pg;
+    ctx.beginPath(); ctx.ellipse(p.x,p.y-8,pr*2.4,pr*2.4/G.tilt,0,0,TAU); ctx.fill();
     ctx.fillStyle=p.col;
-    ctx.beginPath(); ctx.ellipse(p.x,p.y-8,p.r,p.r/G.tilt,0,0,TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(p.x,p.y-8,pr,pr/G.tilt,0,0,TAU); ctx.fill();
     ctx.restore();
   }
 
@@ -1328,12 +1339,13 @@ function showResult(win){
 /* ---------------- INPUT ---------------- */
 function bindInput(){
   const joy=$('joybase'), knob=$('joyknob');
-  const R=56;
+  const R=64;
   function startJoy(x,y){
     input.joy.on=true; input.joy.ox=x; input.joy.oy=y;
     joy.style.opacity='1'; joy.style.left=x+'px'; joy.style.top=y+'px';
     knob.style.transform='translate(-50%,-50%)';
     input.joy.dx=0; input.joy.dy=0;
+    if(navigator.vibrate) try{ navigator.vibrate(8); }catch(e){}
   }
   function moveJoy(x,y){
     if(!input.joy.on) return;
@@ -1344,7 +1356,7 @@ function bindInput(){
     knob.style.transform='translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px))';
     const m=Math.min(1,d/R);
     input.joy.dx=(dx/R); input.joy.dy=(dy/R);
-    if(m<0.12){ input.joy.dx=0; input.joy.dy=0; }
+    if(m<0.08){ input.joy.dx=0; input.joy.dy=0; }
   }
   function endJoy(){
     input.joy.on=false; input.joy.dx=0; input.joy.dy=0;
@@ -1470,6 +1482,14 @@ function boot(){
     foe.x=ally.x+30; foe.y=ally.y; ally.hp=1; ally.shield=0;
     dealDamage(ally,50,foe);
     return JSON.stringify({banner:G.banner?G.banner.txt:null,name:G.banner?G.banner.name:null,team:G.banner?G.banner.team:null,audio:ANN_CUR?ANN_CUR.src.split('/').pop():null});
+  };
+  window.__WAR_FXN=()=>({n:window.WG_FX?WG_FX.count():-1,k:window.WG_FX?WG_FX.kinds().slice(-6):[]});
+  window.__WAR_ATKSHOT=()=>{
+    const pl=G.player; const foe=G.units.find(u=>u.kind==='hero'&&u.team!==pl.team&&!u.dead);
+    if(!foe) return;
+    pl.x=foe.x-70; pl.y=foe.y+10; G.cam.x=Math.max(0,foe.x-W/(2*G.zoom)); G.cam.y=Math.max(0,foe.y-H/(2*G.zoom*G.tilt));
+    pl.atkTimer=0; attack(pl,foe);
+    if(window.WG_FX){ WG_FX.cast(pl.x,pl.y,pl.col); WG_FX.atkHit(foe.x,foe.y-8,pl.col,true); }
   };
   window.__WAR_STATS=()=>({t:Math.round(G.t),over:!!G.over,score:G.score,towers:G.units.filter(u=>u.kind==='tower'&&!u.dead).length,minions:G.units.filter(u=>u.kind==='minion'&&!u.dead).length,heroes:G.units.filter(u=>u.kind==='hero'&&!u.dead).length,coreHp:G.units.filter(u=>u.kind==='core').map(u=>Math.round(u.hp))});
   window.__WAR_LASTAUDIO=()=>{ const a=ANN_CUR; return a?({src:a.src.split('/').pop(),ready:a.readyState,paused:a.paused,time:a.currentTime,dur:a.duration}):null; };

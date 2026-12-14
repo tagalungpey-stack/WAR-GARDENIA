@@ -6,10 +6,12 @@ let list=[];
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const ease=t=>1-Math.pow(1-t,3);
 
-function add(e){ if(list.length>70) list.shift(); e.t=0; list.push(e); return e; }
+function add(e){ if(list.length>110) list.shift(); e.t=0; list.push(e); return e; }
 
 const FX={
   clear(){ list=[]; },
+  count(){ return list.length; },
+  kinds(){ return list.map(e=>e.k); },
   update(dt){ for(let i=list.length-1;i>=0;i--){ const e=list[i]; e.t+=dt; if(e.t>=e.dur) list.splice(i,1); } },
 
   /* ledakan area: cincin ganda + kelopak berputar */
@@ -32,6 +34,16 @@ const FX={
   bind(x,y,col){ add({k:'bind',x,y,col,dur:0.9}); },
   /* kilau teleport */
   blink(x,y,col){ add({k:'blink',x,y,col,dur:0.5}); },
+
+  /* ---- efek serangan dasar ---- */
+  /* tebasan ringan (melee) */
+  atkSlash(x,y,face,col,r){ add({k:'atkSlash',x,y,face,col,r:r||40,dur:0.22}); },
+  /* percikan saat pukulan mengenai sasaran */
+  atkHit(x,y,col,big){ add({k:'atkHit',x,y,col,dur:big?0.34:0.24,big:!!big,seed:Math.random()*TAU}); },
+  /* garis luncur proyektil dasar */
+  atkTrail(x,y,col){ add({k:'atkTrail',x,y,col,dur:0.16}); },
+  /* cincin sihir saat skill dilepas */
+  cast(x,y,col){ add({k:'cast',x,y,col,dur:0.5}); },
 
   draw(ctx){
     for(const e of list){
@@ -66,6 +78,48 @@ const FX={
           ctx.beginPath(); ctx.arc(0,0,R,f>0?s:Math.PI-en,f>0?en:Math.PI-s); ctx.stroke();
           ctx.strokeStyle=hexA('#ffffff',0.9*a); ctx.lineWidth=4*a+1;
           ctx.beginPath(); ctx.arc(0,0,R,f>0?s:Math.PI-en,f>0?en:Math.PI-s); ctx.stroke();
+          break;}
+        case 'atkSlash':{
+          const f=e.face, R=e.r*(0.7+0.5*ease(p));
+          ctx.translate(e.x,e.y); ctx.scale(1,0.8);
+          const a0=f>0?-1.0:Math.PI-(-1.0), a1=f>0?1.0:Math.PI-1.0;
+          ctx.strokeStyle=hexA('#ffffff',0.9*a); ctx.lineWidth=9*a+1; ctx.lineCap='round';
+          ctx.shadowBlur=12; ctx.shadowColor=e.col;
+          ctx.beginPath(); ctx.arc(0,0,R,Math.min(a0,a1),Math.max(a0,a1)); ctx.stroke();
+          ctx.strokeStyle=hexA(e.col,0.95*a); ctx.lineWidth=4*a+1;
+          ctx.beginPath(); ctx.arc(0,0,R*0.86,Math.min(a0,a1),Math.max(a0,a1)); ctx.stroke();
+          break;}
+        case 'atkHit':{
+          const R=(e.big?26:16)*(0.4+0.9*ease(p));
+          ctx.translate(e.x,e.y); ctx.scale(1,0.82);
+          ctx.fillStyle=hexA('#ffffff',0.85*a);
+          ctx.beginPath(); ctx.arc(0,0,R*0.34,0,TAU); ctx.fill();
+          ctx.strokeStyle=hexA(e.col,0.9*a); ctx.lineWidth=3*a+1;
+          ctx.beginPath(); ctx.arc(0,0,R,0,TAU); ctx.stroke();
+          for(let i=0;i<6;i++){
+            const ang=e.seed+i/6*TAU+p*1.4, d=R*(0.7+0.8*p);
+            ctx.save(); ctx.translate(Math.cos(ang)*d,Math.sin(ang)*d); ctx.rotate(ang);
+            ctx.fillStyle=hexA(e.col,0.85*a); ctx.fillRect(-3*a,-1.2,6*a+1,2.4*a+1); ctx.restore();
+          }
+          break;}
+        case 'atkTrail':{
+          const R=9*(1-p*0.5);
+          const g=ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,R*2.2);
+          g.addColorStop(0,hexA(e.col,0.55*a)); g.addColorStop(1,hexA(e.col,0));
+          ctx.fillStyle=g; ctx.beginPath(); ctx.arc(e.x,e.y,R*2.2,0,TAU); ctx.fill();
+          break;}
+        case 'cast':{
+          const R=44*ease(p)+10, a2=Math.max(0,1-p);
+          ctx.translate(e.x,e.y); ctx.scale(1,0.5);
+          ctx.strokeStyle=hexA(e.col,0.9*a2); ctx.lineWidth=3*a2+1;
+          ctx.beginPath(); ctx.arc(0,0,R,0,TAU); ctx.stroke();
+          ctx.strokeStyle=hexA('#ffffff',0.7*a2); ctx.lineWidth=1.5;
+          ctx.beginPath(); ctx.arc(0,0,R*0.68,0,TAU); ctx.stroke();
+          for(let i=0;i<6;i++){
+            const ang=i/6*TAU+p*2;
+            ctx.fillStyle=hexA(e.col,0.85*a2);
+            ctx.fillRect(Math.cos(ang)*R-2,Math.sin(ang)*R-2,4,4);
+          }
           break;}
         case 'beam':{
           const L=e.len*ease(Math.min(1,p*2.2)), f=e.face, w=e.w*(0.35+0.65*a);
