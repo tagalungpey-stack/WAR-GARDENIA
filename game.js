@@ -116,12 +116,12 @@ function startGame(heroId,playerTeam,mode,room){
 
   for(let team=0;team<2;team++){
     const c=CORE_POS[team];
-    G.units.push(newUnit({kind:'core',team,x:c.x,y:c.y,r:52,hp:2000,maxHp:2000,dmg:70,range:340,atkInt:1.3,speed:0}));
+    G.units.push(newUnit({kind:'core',team,x:c.x,y:c.y,r:52,hp:3000,maxHp:3000,dmg:70,range:340,atkInt:1.3,speed:0}));
     for(let li=0;li<3;li++){
       const y=LANES[li];
       const outerX=team===0?900:1700, innerX=team===0?540:2060;
       [innerX,outerX].forEach(tx=>{
-        G.units.push(newUnit({kind:'tower',team,x:tx,y:y+(li-1)*6,r:30,hp:1350,maxHp:1350,dmg:58,range:290,atkInt:1.15,speed:0}));
+        G.units.push(newUnit({kind:'tower',team,x:tx,y:y+(li-1)*6,r:30,hp:1900,maxHp:1900,dmg:58,range:290,atkInt:1.15,speed:0}));
       });
     }
   }
@@ -212,7 +212,7 @@ function aliveAllies(u){
 function dealDamage(target,amount,source,opts){
   if(target.dead) return;
   let dmg=amount;
-  if(source&&source.kind==='minion'&&(target.kind==='tower'||target.kind==='core')) dmg*=1.7;
+  if(source&&source.kind==='minion'&&(target.kind==='tower'||target.kind==='core')) dmg*=1.4;
   if(target.dmgCutT>0) dmg*=(1-target.dmgCut);
   if(target.shield>0){
     const abs=Math.min(target.shield,dmg);
