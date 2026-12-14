@@ -89,15 +89,42 @@ function annUnlock(){
   try{ welcomePlay(); }catch(e){}
 }
 /* ---------------- SUARA SELAMAT DATANG ---------------- */
-let WELCOME_DONE=false;
+let WELCOME_DONE=false, WELCOME_BUSY=false;
 function welcomePlay(){
-  if(WELCOME_DONE) return;
-  WELCOME_DONE=true;
+  if(WELCOME_DONE||WELCOME_BUSY) return null;
+  WELCOME_BUSY=true;
   try{
     const a=new Audio('audio/welcome.mp3');
-    a.preload='auto'; a.volume=0.9;
-    const p=a.play(); if(p&&p.catch) p.catch(()=>{});
-  }catch(e){}
+    a.preload='auto'; a.volume=1;
+    const p=a.play();
+    if(p&&p.then){
+      p.then(()=>{ WELCOME_DONE=true; WELCOME_BUSY=false; })
+       .catch(()=>{ WELCOME_BUSY=false; });
+    }else{ WELCOME_DONE=true; WELCOME_BUSY=false; }
+    return p;
+  }catch(e){ WELCOME_BUSY=false; return null; }
+}
+function welcomeRetryBind(){
+  const h=()=>{
+    if(WELCOME_DONE){
+      document.removeEventListener('pointerdown',h);
+      document.removeEventListener('click',h);
+      document.removeEventListener('touchstart',h);
+      return;
+    }
+    welcomePlay();
+  };
+  document.addEventListener('pointerdown',h);
+  document.addEventListener('click',h);
+  document.addEventListener('touchstart',h);
+}
+function sndTest(){
+  try{
+    const a=new Audio('audio/welcome.mp3'); a.volume=1;
+    const p=a.play();
+    if(p&&p.then) return p.then(()=>'Suara aktif').catch(e=>'Suara diblokir: '+((e&&e.name)||'error'));
+    return Promise.resolve('Suara diputar');
+  }catch(e){ return Promise.resolve('Suara gagal: '+e.message); }
 }
 /* ---------------- SUARA NAMA SAAT MEMBUNUH ---------------- */
 const KV={}; let KV_BOOT=false, KV_A=null, KV_T=null; const KV_LOG=[];
@@ -1748,6 +1775,7 @@ function boot(){
   window.__WAR_HEROES=()=>G?G.units.filter(u=>u.kind==='hero').map(u=>({n:u.heroName,t:u.team,x:Math.round(u.x),y:Math.round(u.y),hp:Math.round(u.hp),dead:u.dead,lane:u.lane})):null;
   document.addEventListener('pointerdown',annUnlock,{once:true});
   document.addEventListener('touchstart',annUnlock,{once:true});
+  document.addEventListener('click',annUnlock,{once:true});
   window.__WAR_FREEZE_BANNER=()=>{ if(G&&G.banner){ G.banner.dur=1e9; G.banner.t=3e8; } };
   window.__WAR_TOWERCAM=()=>{ const t=G.units.find(u=>u.kind==='tower'&&u.team===1); if(!t) return; G.player.x=t.x-230; G.player.y=t.y+40; G.cam.x=Math.max(0,t.x-W/(2*G.zoom)); G.cam.y=Math.max(0,t.y-H/(2*G.zoom*G.tilt)); G.__lockCam=true; };
   window.__WAR_REALKILL=()=>{
@@ -1780,6 +1808,8 @@ function boot(){
   window.__WAR_LASTAUDIO=()=>{ const a=ANN_CUR; return a?({src:a.src.split('/').pop(),ready:a.readyState,paused:a.paused,time:a.currentTime,dur:a.duration}):null; };
   window.__WAR_KILLTEST=()=>{ const pl=G.player; registerKillStreak(pl,{isPlayer:false}); return G.streak+':'+(G.banner?G.banner.txt:'-'); };
   window.__WAR_ANN=announce; window.__WAR_ANN_ON=annToggle;
+  try{ welcomePlay(); welcomeRetryBind(); }catch(e){}
+  window.__WAR_SNDTEST=sndTest;
   window.__WAR_KV=()=>({boot:KV_BOOT,cur:KV_A?KV_A.src.split('/').pop():null,log:KV_LOG.slice(-6),keys:Object.keys(KV).length});
   window.__WAR_GEO=()=>G?({px:G.player.x,py:G.player.y,camx:G.cam.x,camy:G.cam.y,z:G.zoom,t:G.tilt,W:W,H:H,r:G.player.r,hero:G.player.heroId}):null;
   window.__WAR_CAST=(i)=>{ const pl=G.player; pl.cd=[0,0,0]; pl.mana=pl.maxMana; return castSkill(pl,i); };

@@ -200,6 +200,7 @@ function boot(){
   const pb=$('profBtn'); if(pb) pb.onclick=()=>sheets.profile();
   const bm=$('btnMail'); if(bm) bm.onclick=()=>sheets.mail();
   const bg=$('btnGear'); if(bg) bg.onclick=()=>sheets.gear();
+  const bs=$('btnSnd'); if(bs) bs.onclick=()=>{ try{ Promise.resolve(window.__WAR_SNDTEST&&window.__WAR_SNDTEST()).then(r=>toast(r||'Suara siap')).catch(()=>toast('Suara gagal')); }catch(e){ toast('Suara gagal'); } };
   const sc=$('sheetClose'); if(sc) sc.onclick=closeSheet;
   const sh=$('sheet'); if(sh) sh.onclick=e=>{ if(e.target===sh) closeSheet(); };
 
