@@ -187,6 +187,7 @@ function startGame(heroId,playerTeam,mode,room){
   };
 
   G.player=mkHero(pick.id,playerTeam,1,true);
+  G.player.name=profileName();
   G.units.push(G.player);
   for(let i=0;i<4;i++) G.units.push(mkHero(others[i].id,playerTeam,(i+2)%3,false));
   for(let i=0;i<5;i++) G.units.push(mkHero(enemyLine[i],1-playerTeam,i%3,false));
@@ -1073,6 +1074,27 @@ function drawHeroBody(u){
     ctx.beginPath(); ctx.arc(u.x,u.y+bob,u.r+13,0,TAU); ctx.stroke();
   }
   hpBar(u,58,u.r+62);
+  // nama di atas karakter
+  const nm=u.name||u.heroName||'';
+  if(nm){
+    ctx.save();
+    ctx.translate(u.x,u.y-74);
+    ctx.scale(1,G.tilt);
+    ctx.textAlign='center';
+    ctx.font='bold 10px system-ui,-apple-system,sans-serif';
+    ctx.lineWidth=3; ctx.lineJoin='round';
+    ctx.strokeStyle='rgba(0,0,0,0.85)';
+    ctx.strokeText(nm,0,0);
+    ctx.fillStyle=u.isPlayer?'#ffe07a':(u.team===G.player.team?'#9dffc4':'#ff9dc0');
+    ctx.fillText(nm,0,0);
+    if(u.isPlayer){
+      ctx.font='bold 7px system-ui,sans-serif';
+      ctx.lineWidth=2.5; ctx.strokeStyle='rgba(0,0,0,0.8)';
+      ctx.strokeText('KAMU',0,-9);
+      ctx.fillStyle='#ffd257'; ctx.fillText('KAMU',0,-9);
+    }
+    ctx.restore();
+  }
   // level badge
   ctx.fillStyle=TEAM_COL[u.team][2]; ctx.strokeStyle=TEAM_COL[u.team][0]; ctx.lineWidth=1.5;
   ctx.beginPath(); ctx.arc(u.x-38,u.y-u.r-59,9,0,TAU); ctx.fill(); ctx.stroke();
@@ -1436,6 +1458,9 @@ function hideAllScreens(){
   ['home','room','result','pause','sheet'].forEach(id=>{ const el=$(id); if(el) el.classList.add('hidden'); });
 }
 const RANKS=[{n:'Warrior',i:'🌱',min:0},{n:'Elite',i:'🌿',min:120},{n:'Master',i:'🍀',min:280},{n:'Grandmaster',i:'🌺',min:480},{n:'Mythic',i:'🌸',min:720}];
+function profileName(){
+  try{ const p=JSON.parse(localStorage.getItem('wg_profile')||'{}'); return (p.name||'Pemain').slice(0,14); }catch(e){ return 'Pemain'; }
+}
 function loadRank(){ try{ return Object.assign({p:0,w:0,l:0},JSON.parse(localStorage.getItem('wg_rank')||'{}')); }catch(e){ return {p:0,w:0,l:0}; } }
 function saveRank(r){ try{ localStorage.setItem('wg_rank',JSON.stringify(r)); }catch(e){} }
 function rankOf(p){ let r=RANKS[0]; for(const x of RANKS) if(p>=x.min) r=x; return r; }
@@ -1679,6 +1704,7 @@ function boot(){
     dealDamage(ally,50,foe);
     return JSON.stringify({banner:G.banner?G.banner.txt:null,name:G.banner?G.banner.name:null,team:G.banner?G.banner.team:null,audio:ANN_CUR?ANN_CUR.src.split('/').pop():null});
   };
+  window.__WAR_PNAME=()=>((G&&G.player&&G.player.name)||'?');
   window.__WAR_DECOR=()=>((G&&G.decor)?G.decor.length:-1);
   window.__WAR_RENDER=()=>render();
   window.__WAR_FXN=()=>({n:window.WG_FX?WG_FX.count():-1,k:window.WG_FX?WG_FX.kinds().slice(-6):[]});
