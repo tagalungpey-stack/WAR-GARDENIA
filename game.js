@@ -159,6 +159,7 @@ function startGame(heroId,playerTeam,mode,room){
   G={units:[],projs:[],parts:[],texts:[],t:0,wave:0,nextWave:5,over:false,winner:-1,
      score:[0,0],paused:false,cam:{x:0,y:0},zoom:1,tilt:0.66,player:null,
      mode:mode||'klasik',room:room||'------',team:playerTeam};
+  G.decor=makeDecor();
 
   for(let team=0;team<2;team++){
     const c=CORE_POS[team];
@@ -807,6 +808,115 @@ function buildGround(){
 }
 
 
+
+/* ---------------- DEKORASI: rumput, batu, semak ---------------- */
+let DECOR_SEED=null;
+function makeDecor(){
+  if(DECOR_SEED) return DECOR_SEED;
+  const out=[];
+  let r=90210;
+  const rnd2=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
+  const laneY=LANES;
+  const nearLane=(y,pad)=>laneY.some(ly=>Math.abs(y-ly)<pad);
+  // rumput
+  for(let i=0;i<340;i++){
+    const x=60+rnd2()*(WORLD.w-120), y=50+rnd2()*(WORLD.h-100);
+    if(nearLane(y,34)&&rnd2()<0.55) continue;
+    out.push({kind:'grass',x,y,s:0.6+rnd2()*1.15,seed:rnd2()*6.283,n:3+Math.floor(rnd2()*4)});
+  }
+  // rumpun rumput tinggi di pinggir arena
+  for(let i=0;i<70;i++){
+    const edge=rnd2();
+    const x=40+rnd2()*(WORLD.w-80);
+    const y=edge<0.5?42+rnd2()*70:WORLD.h-42-rnd2()*70;
+    out.push({kind:'grass',x,y,s:1.1+rnd2()*0.9,seed:rnd2()*6.283,n:5+Math.floor(rnd2()*4)});
+  }
+  // batu
+  for(let i=0;i<58;i++){
+    const x=90+rnd2()*(WORLD.w-180), y=80+rnd2()*(WORLD.h-160);
+    if(nearLane(y,26)) continue;
+    out.push({kind:'rock',x,y,s:0.55+rnd2()*1.25,seed:rnd2()*6.283});
+  }
+  // semak bunga
+  for(let i=0;i<44;i++){
+    const x=80+rnd2()*(WORLD.w-160), y=70+rnd2()*(WORLD.h-140);
+    if(nearLane(y,30)) continue;
+    out.push({kind:'bush',x,y,s:0.6+rnd2()*0.9,seed:rnd2()*6.283});
+  }
+  DECOR_SEED=out.sort((a,b)=>a.y-b.y);
+  return DECOR_SEED;
+}
+function drawGrass(d){
+  const sway=Math.sin(G.t*1.3+d.seed)*2.2*d.s;
+  ctx.save();
+  ctx.translate(d.x,d.y);
+  ctx.scale(1,1/G.tilt*0.55);
+  ctx.strokeStyle='rgba(60,140,95,0.85)';
+  for(let i=0;i<d.n;i++){
+    const off=(i-(d.n-1)/2)*3.4*d.s;
+    const hgt=(10+((i*7)%9))*d.s;
+    ctx.lineWidth=1.6*d.s;
+    ctx.strokeStyle=i%2?'rgba(84,196,132,0.9)':'rgba(56,132,92,0.9)';
+    ctx.beginPath();
+    ctx.moveTo(off,0);
+    ctx.quadraticCurveTo(off+sway*0.5,-hgt*0.6,off+sway,-hgt);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawRock(d){
+  const s=d.s;
+  ctx.save();
+  ctx.translate(d.x,d.y);
+  ctx.scale(1,1/G.tilt*0.8);
+  // bayangan
+  ctx.fillStyle='rgba(0,0,0,0.32)';
+  ctx.beginPath(); ctx.ellipse(0,2,13*s,5*s,0,0,TAU); ctx.fill();
+  // badan batu
+  const g=ctx.createLinearGradient(0,-16*s,0,3*s);
+  g.addColorStop(0,'#9fb3ad'); g.addColorStop(0.55,'#6d827d'); g.addColorStop(1,'#41524e');
+  ctx.fillStyle=g;
+  ctx.beginPath();
+  ctx.moveTo(-12*s,2);
+  ctx.lineTo(-9*s,-9*s);
+  ctx.lineTo(-2*s,-14*s);
+  ctx.lineTo(6*s,-11*s);
+  ctx.lineTo(11*s,-3*s);
+  ctx.lineTo(9*s,2);
+  ctx.closePath(); ctx.fill();
+  // sisi terang
+  ctx.fillStyle='rgba(226,255,246,0.35)';
+  ctx.beginPath();
+  ctx.moveTo(-9*s,-9*s); ctx.lineTo(-2*s,-14*s); ctx.lineTo(2*s,-8*s); ctx.lineTo(-6*s,-4*s);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(12,26,22,0.6)'; ctx.lineWidth=1.2; ctx.stroke();
+  // lumut
+  ctx.fillStyle='rgba(92,190,130,0.35)';
+  ctx.beginPath(); ctx.ellipse(3*s,-2*s,5*s,2.4*s,0.2,0,TAU); ctx.fill();
+  ctx.restore();
+}
+function drawBush(d){
+  const s=d.s, sway=Math.sin(G.t*0.9+d.seed)*1.4;
+  ctx.save();
+  ctx.translate(d.x,d.y);
+  ctx.scale(1,1/G.tilt*0.7);
+  ctx.fillStyle='rgba(0,0,0,0.28)';
+  ctx.beginPath(); ctx.ellipse(0,2,12*s,4.4*s,0,0,TAU); ctx.fill();
+  const g=ctx.createRadialGradient(-3*s,-10*s,1,0,-6*s,16*s);
+  g.addColorStop(0,'#7fe3ab'); g.addColorStop(1,'#1f5c3d');
+  ctx.fillStyle=g;
+  ctx.beginPath(); ctx.arc(-5*s+sway,-5*s,7*s,0,TAU); ctx.arc(4*s+sway,-7*s,8*s,0,TAU); ctx.arc(sway,-2*s,7.5*s,0,TAU); ctx.fill();
+  // bunga kecil
+  ctx.fillStyle='rgba(255,196,224,0.95)';
+  ctx.beginPath(); ctx.arc(-3*s+sway,-11*s,1.9*s,0,TAU); ctx.arc(6*s+sway,-4*s,1.7*s,0,TAU); ctx.fill();
+  ctx.restore();
+}
+function drawDecorItem(d){
+  if(d.kind==='grass') drawGrass(d);
+  else if(d.kind==='rock') drawRock(d);
+  else drawBush(d);
+}
+
 let BG_SEED=null;
 const GRAD={};
 function drawFarLayer(){
@@ -1191,11 +1301,15 @@ function render(){
     }
     ctx.restore();
   }
-  const list=G.units.filter(u=>!u.dead).sort((a,b)=>a.y-b.y);
+  // dekorasi + unit diurutkan berdasarkan kedalaman (y) agar saling menutup benar
+  const view={x0:G.cam.x-80,y0:G.cam.y-80,x1:G.cam.x+W/G.zoom+80,y1:G.cam.y+H/(G.zoom*G.tilt)+80};
+  const dec=(G.decor||[]).filter(d=>d.x>view.x0&&d.x<view.x1&&d.y>view.y0&&d.y<view.y1);
+  const list=G.units.filter(u=>!u.dead).concat(dec).sort((a,b)=>a.y-b.y);
   for(const u of list){
     if(u.kind==='core') drawCore(u);
     else if(u.kind==='tower') drawTower(u);
     else if(u.kind==='minion') drawMinion(u);
+    else if(u.kind==='grass'||u.kind==='rock'||u.kind==='bush') drawDecorItem(u);
     else drawHero(u);
   }
 
@@ -1565,6 +1679,7 @@ function boot(){
     dealDamage(ally,50,foe);
     return JSON.stringify({banner:G.banner?G.banner.txt:null,name:G.banner?G.banner.name:null,team:G.banner?G.banner.team:null,audio:ANN_CUR?ANN_CUR.src.split('/').pop():null});
   };
+  window.__WAR_DECOR=()=>((G&&G.decor)?G.decor.length:-1);
   window.__WAR_RENDER=()=>render();
   window.__WAR_FXN=()=>({n:window.WG_FX?WG_FX.count():-1,k:window.WG_FX?WG_FX.kinds().slice(-6):[]});
   window.__WAR_ATKSHOT=()=>{
