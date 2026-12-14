@@ -15,7 +15,7 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const lerp=(a,b,t)=>a+(b-a)*t;
 const TAU=Math.PI*2;
-const SPRITE_SCALE=2.1;
+const SPRITE_SCALE=2.5;
 
 /* ---------------- HEROES ---------------- */
 const HEROES=[
@@ -1073,33 +1073,33 @@ function drawHeroBody(u){
     ctx.strokeStyle='rgba(92,201,255,0.9)'; ctx.lineWidth=3;
     ctx.beginPath(); ctx.arc(u.x,u.y+bob,u.r+13,0,TAU); ctx.stroke();
   }
-  hpBar(u,58,u.r+62);
+  hpBar(u,64,u.r+74);
   // nama di atas karakter
   const nm=u.name||u.heroName||'';
   if(nm){
     ctx.save();
-    ctx.translate(u.x,u.y-74);
+    ctx.translate(u.x,u.y-88);
     ctx.scale(1,G.tilt);
     ctx.textAlign='center';
-    ctx.font='bold 10px system-ui,-apple-system,sans-serif';
-    ctx.lineWidth=3; ctx.lineJoin='round';
+    ctx.font='bold 13px system-ui,-apple-system,sans-serif';
+    ctx.lineWidth=3.6; ctx.lineJoin='round';
     ctx.strokeStyle='rgba(0,0,0,0.85)';
     ctx.strokeText(nm,0,0);
     ctx.fillStyle=u.isPlayer?'#ffe07a':(u.team===G.player.team?'#9dffc4':'#ff9dc0');
     ctx.fillText(nm,0,0);
     if(u.isPlayer){
-      ctx.font='bold 7px system-ui,sans-serif';
-      ctx.lineWidth=2.5; ctx.strokeStyle='rgba(0,0,0,0.8)';
-      ctx.strokeText('KAMU',0,-9);
-      ctx.fillStyle='#ffd257'; ctx.fillText('KAMU',0,-9);
+      ctx.font='bold 9px system-ui,sans-serif';
+      ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.8)';
+      ctx.strokeText('KAMU',0,-12);
+      ctx.fillStyle='#ffd257'; ctx.fillText('KAMU',0,-12);
     }
     ctx.restore();
   }
   // level badge
   ctx.fillStyle=TEAM_COL[u.team][2]; ctx.strokeStyle=TEAM_COL[u.team][0]; ctx.lineWidth=1.5;
-  ctx.beginPath(); ctx.arc(u.x-38,u.y-u.r-59,9,0,TAU); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(u.x-42,u.y-u.r-71,9.5,0,TAU); ctx.fill(); ctx.stroke();
   ctx.fillStyle='#eafff2'; ctx.font='bold 10px system-ui,sans-serif';
-  ctx.fillText(u.level,u.x-38,u.y-u.r-58);
+  ctx.fillText(u.level,u.x-42,u.y-u.r-70);
   if(u.isPlayer){
     ctx.fillStyle='#b6ffd4'; ctx.font='bold 9px system-ui,sans-serif';
     ctx.fillText('KAMU',u.x,u.y-u.r-74);
