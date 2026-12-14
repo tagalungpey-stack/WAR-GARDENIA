@@ -806,6 +806,44 @@ function buildGround(){
   groundPat=ctx.createPattern(c,'repeat');
 }
 
+
+let BG_SEED=null;
+const GRAD={};
+function drawFarLayer(){
+  if(!BG_SEED){
+    BG_SEED=[];
+    let r=1337;
+    const rnd2=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
+    for(let i=0;i<70;i++){
+      BG_SEED.push({x:rnd2()*WORLD.w, y:-40+rnd2()*230, s:0.5+rnd2()*1.4, f:rnd2()});
+    }
+  }
+  ctx.save();
+  // parallax: lapisan jauh bergerak lebih lambat dari kamera
+  ctx.translate(G.cam.x*0.42, G.cam.y*0.42);
+  // bukit samar
+  const g=ctx.createLinearGradient(0,-80,0,190);
+  g.addColorStop(0,'rgba(10,40,28,0.95)'); g.addColorStop(1,'rgba(10,40,28,0)');
+  ctx.fillStyle=g;
+  ctx.beginPath(); ctx.moveTo(-200,-80);
+  for(let x=-200;x<=WORLD.w+200;x+=140){
+    const hgt=90+Math.sin(x*0.004)*46+Math.cos(x*0.011)*26;
+    ctx.lineTo(x, hgt-70);
+  }
+  ctx.lineTo(WORLD.w+200,-80); ctx.closePath(); ctx.fill();
+  // bunga jauh
+  for(const b of BG_SEED){
+    const s=b.s;
+    ctx.globalAlpha=0.35+0.3*Math.sin(G.t*0.8+b.f*6)*0.5+0.15;
+    ctx.fillStyle=b.f>0.5?'rgba(255,180,215,0.55)':'rgba(160,255,200,0.5)';
+    ctx.beginPath(); ctx.arc(b.x,b.y,2.2*s,0,TAU); ctx.fill();
+    ctx.strokeStyle='rgba(120,200,160,0.35)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(b.x,b.y); ctx.lineTo(b.x,b.y+7*s); ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+  ctx.restore();
+}
+
 function drawLane(y){
   ctx.save();
   ctx.lineCap='round';
@@ -831,6 +869,14 @@ function upright(u,fn){
   ctx.translate(u.x,u.y);
   ctx.scale(1,1/G.tilt);
   ctx.translate(-u.x,-u.y);
+  // skala kedalaman: makin jauh dari kamera, makin kecil (kesan 3D)
+  const cy=G.cam.y+H/(2*G.zoom*G.tilt);
+  const dep=(u.y-cy)/2400;
+  const sc=clamp(1-dep*0.30,0.84,1.12);
+  if(Math.abs(sc-1)>0.002){
+    const baseY=u.y+(u.kind==='tower'||u.kind==='core'?36:12);
+    ctx.translate(u.x,baseY); ctx.scale(sc,sc); ctx.translate(-u.x,-baseY);
+  }
   fn();
   ctx.restore();
 }
@@ -1083,9 +1129,33 @@ function render(){
   ctx.scale(z,z*G.tilt);
   ctx.translate(-G.cam.x,-G.cam.y);
 
-  ctx.fillStyle=groundPat||'#0c2318';
-  ctx.fillRect(0,0,WORLD.w,WORLD.h);
+  // lantai bergradasi (gradasi di-cache agar hemat di HP)
+  if(!GRAD.floor){
+    GRAD.floor=ctx.createLinearGradient(0,0,0,WORLD.h);
+    GRAD.floor.addColorStop(0,'#08170f'); GRAD.floor.addColorStop(0.45,'#0d2a1c'); GRAD.floor.addColorStop(1,'#123a27');
+    GRAD.fog=ctx.createLinearGradient(0,0,0,WORLD.h*0.6);
+    GRAD.fog.addColorStop(0,'rgba(4,16,11,0.86)'); GRAD.fog.addColorStop(0.55,'rgba(4,16,11,0.30)'); GRAD.fog.addColorStop(1,'rgba(4,16,11,0)');
+  }
+  ctx.fillStyle=GRAD.floor; ctx.fillRect(0,0,WORLD.w,WORLD.h);
+
+  // grid perspektif: garis menyatu ke titik hilang
+  ctx.save();
+  ctx.strokeStyle='rgba(150,255,200,0.055)'; ctx.lineWidth=1.2;
+  const vx=WORLD.w/2;
+  for(let i=-8;i<=8;i++){
+    const bx=vx+i*(WORLD.w/16);
+    ctx.beginPath(); ctx.moveTo(bx,WORLD.h); ctx.lineTo(vx+(bx-vx)*0.12,0); ctx.stroke();
+  }
+  let gy=WORLD.h, gap=110;
+  let guard=0;
+  while(gy>0&&gap>7&&guard++<40){ ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(WORLD.w,gy); ctx.stroke(); gap*=0.84; gy-=gap; }
+  ctx.restore();
+
   for(const y of LANES) drawLane(y);
+  drawFarLayer();
+
+  // kabut kejauhan
+  ctx.fillStyle=GRAD.fog; ctx.fillRect(0,0,WORLD.w,WORLD.h*0.6);
 
   // base glows
   for(let t=0;t<2;t++){
@@ -1095,9 +1165,14 @@ function render(){
     ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(c.x,c.y,320,0,TAU); ctx.fill();
   }
 
-  // world border
-  ctx.strokeStyle='rgba(140,255,200,0.18)'; ctx.lineWidth=6;
-  ctx.strokeRect(30,30,WORLD.w-60,WORLD.h-60);
+  // tepi arena: dinding rendah berkesan 3D
+  ctx.save();
+  const bw=30;
+  ctx.fillStyle='rgba(10,30,22,0.95)'; ctx.fillRect(bw-8,bw-8,WORLD.w-2*bw+16,WORLD.h-2*bw+16);
+  ctx.fillStyle='#17402c'; ctx.fillRect(bw,bw,WORLD.w-2*bw,WORLD.h-2*bw);
+  ctx.strokeStyle='rgba(150,255,200,0.30)'; ctx.lineWidth=3; ctx.strokeRect(bw,bw,WORLD.w-2*bw,WORLD.h-2*bw);
+  ctx.strokeStyle='rgba(220,255,235,0.14)'; ctx.lineWidth=1.2; ctx.strokeRect(bw+3,bw+3,WORLD.w-2*bw-6,WORLD.h-2*bw-6);
+  ctx.restore();
 
   // lingkaran jangkauan + garis bidik pemain
   const pl=G.player;
@@ -1170,6 +1245,13 @@ function render(){
 
   drawMinimap();
   drawBanner();
+  // vignette layar (gradasi di-cache)
+  if(!GRAD.vig||GRAD.vigW!==W||GRAD.vigH!==H){
+    GRAD.vig=ctx.createRadialGradient(W/2,H*0.52,Math.min(W,H)*0.32,W/2,H*0.52,Math.max(W,H)*0.78);
+    GRAD.vig.addColorStop(0,'rgba(0,0,0,0)'); GRAD.vig.addColorStop(1,'rgba(0,0,0,0.42)');
+    GRAD.vigW=W; GRAD.vigH=H;
+  }
+  ctx.fillStyle=GRAD.vig; ctx.fillRect(0,0,W,H);
 }
 
 function drawMinimap(){
@@ -1483,6 +1565,7 @@ function boot(){
     dealDamage(ally,50,foe);
     return JSON.stringify({banner:G.banner?G.banner.txt:null,name:G.banner?G.banner.name:null,team:G.banner?G.banner.team:null,audio:ANN_CUR?ANN_CUR.src.split('/').pop():null});
   };
+  window.__WAR_RENDER=()=>render();
   window.__WAR_FXN=()=>({n:window.WG_FX?WG_FX.count():-1,k:window.WG_FX?WG_FX.kinds().slice(-6):[]});
   window.__WAR_ATKSHOT=()=>{
     const pl=G.player; const foe=G.units.find(u=>u.kind==='hero'&&u.team!==pl.team&&!u.dead);
